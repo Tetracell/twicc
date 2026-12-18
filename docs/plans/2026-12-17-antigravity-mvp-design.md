@@ -225,7 +225,7 @@ All three pre-implementation checks passed against `agy 1.6.0` on the target con
 1. **Phase 0 — Fixtures (done 2026-12-18):** sanitized real transcripts are in `tests/fixtures/antigravity/` (see its README): a multi-tool run with a truncated field, a failing command and positional pairing, and a background-task run with a `RUNNING` placeholder and a later `SYSTEM_MESSAGE`. The "no summaries row" case needs no file (empty table; schema is included).
 2. **Phase 1 — Foundation & read-only sync:** `Provider.ANTIGRAVITY`, `provider_homes.py`, `constants.py`, `helpers.py` (parsing + model registry), `compute.py`, `initial_sync.py`, `sessions_watcher.py`, `orchestrator.py` (read-only discovery + viewing in DB & API), plus unit tests.
 3. **Phase 2 — Frontend viewing:** `frontend/src/providers/antigravity/` (`helpers.js`, `toolHelpers.js`, `store.js`, `ws.js`), `items/antigravity/` renderers, `SessionItem.vue`, i18n, and Vitest specs.
-4. **Phase 3 — Live execution (start / send / resume / stop):** `bin.py`, `auth.py`, `agent/manager.py`, `agent/agent.py` (ACP client), `ws.py`, `asgi.py`, `cli/antigravity.py`, and end-to-end tests on the Proxmox container.
+4. **Phase 3 — Live execution (start / send / resume / stop):** `bin.py`, `auth.py`, `agent/manager.py`, `agent/agent.py` (ACP client), `ws.py`, `asgi.py`, `cli/antigravity.py`, and end-to-end tests on a Linux container.
 
 ---
 
