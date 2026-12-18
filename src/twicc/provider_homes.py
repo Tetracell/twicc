@@ -1,4 +1,4 @@
-"""Resolution of the provider home directories (Claude Code, Codex).
+"""Resolution of the provider home directories (Claude Code, Codex, Antigravity).
 
 TwiCC reads provider data from, and launches every provider process against,
 the homes configured in the data dir's ``.env`` — the providers' official
@@ -8,6 +8,14 @@ variables, no alias:
 - ``CLAUDE_SECURESTORAGE_CONFIG_DIR`` — Claude credentials dir (its own rule,
   see :func:`claude_secure_storage_dir`);
 - ``CODEX_HOME`` — Codex home (default ``~/.codex``).
+
+Antigravity (``agy``) is the exception: it has no home variable, only the
+``--gemini-dir`` / ``--app-data-dir`` flags, so its store is located by the
+TwiCC-owned ``TWICC_ANTIGRAVITY_HOME`` (default ``~/.gemini/antigravity-cli``).
+It is read-only for now and is NOT yet a ``.env``-exclusive provider home
+(not in ``PROVIDER_HOME_KEYS``, not in :func:`provider_env_overlay`): that must
+change before TwiCC launches ``agy``. See
+docs/plans/2026-12-18-antigravity-phase1-plan.md.
 
 Invariant: when a home is configured, no TwiCC code path, process or
 subprocess touches another provider home. Hence two rules: every read of a
@@ -60,11 +68,16 @@ class ResolvedHome(NamedTuple):
     source: str  # "env" (configured in the .env) or "default"
 
 
+# TwiCC's own variable for the Antigravity store (``agy`` has none, see above).
+ANTIGRAVITY_HOME_ENV = "TWICC_ANTIGRAVITY_HOME"
+
+
 class _Resolved(NamedTuple):
     claude_config: ResolvedHome
     claude_secure_storage: ResolvedHome
     claude_keychain_suffix: str
     codex: ResolvedHome
+    antigravity: ResolvedHome
 
 
 _cache: _Resolved | None = None
@@ -80,6 +93,11 @@ def _default_claude_home() -> Path:
 
 def _default_codex_home() -> Path:
     return Path.home() / ".codex"
+
+
+def _default_antigravity_home() -> Path:
+    # ``agy`` defaults: ``--gemini-dir`` ``.gemini`` under ``$HOME``, ``--app-data-dir`` ``antigravity-cli``.
+    return Path.home() / ".gemini" / "antigravity-cli"
 
 
 def _validate_absolute(key: str, value: str) -> None:
@@ -147,7 +165,19 @@ def _resolve() -> _Resolved:
     else:
         codex = ResolvedHome(_default_codex_home(), None, "default")
 
-    _cache = _Resolved(claude_config, secure, suffix, codex)
+    antigravity_raw = os.environ.get(ANTIGRAVITY_HOME_ENV)
+    if antigravity_raw is not None:
+        if antigravity_raw == "":
+            raise ProviderHomeConfigError(
+                f"{ANTIGRAVITY_HOME_ENV} is empty "
+                "(set an absolute path, or remove the line to use ~/.gemini/antigravity-cli)"
+            )
+        _validate_absolute(ANTIGRAVITY_HOME_ENV, antigravity_raw)
+        antigravity = ResolvedHome(Path(_nfc(antigravity_raw)), antigravity_raw, "env")
+    else:
+        antigravity = ResolvedHome(_default_antigravity_home(), None, "default")
+
+    _cache = _Resolved(claude_config, secure, suffix, codex, antigravity)
     return _cache
 
 
@@ -242,6 +272,24 @@ def ensure_codex_home() -> None:
     if home.raw is None:
         return
     home.path.mkdir(parents=True, exist_ok=True, mode=0o700)
+
+
+# ── Antigravity ─────────────────────────────────────────────────────────────
+
+
+def antigravity_home() -> ResolvedHome:
+    """``$TWICC_ANTIGRAVITY_HOME`` or ``~/.gemini/antigravity-cli`` (``agy``'s app data dir)."""
+    return _resolve().antigravity
+
+
+def antigravity_brain_dir() -> Path:
+    """``<antigravity home>/brain`` — one folder per conversation (``<id>/.system_generated/logs/transcript.jsonl``)."""
+    return antigravity_home().path / "brain"
+
+
+def antigravity_summaries_db_path() -> Path:
+    """``<antigravity home>/conversation_summaries.db`` — SQLite (WAL) with each conversation's workspace."""
+    return antigravity_home().path / "conversation_summaries.db"
 
 
 # ── Propagation ─────────────────────────────────────────────────────────────
