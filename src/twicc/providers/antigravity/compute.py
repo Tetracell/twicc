@@ -11,6 +11,7 @@ Any change to a classification here MUST bump ``ANTIGRAVITY_COMPUTE_VERSION``.
 
 from __future__ import annotations
 
+import time
 from datetime import datetime
 from typing import TYPE_CHECKING, ClassVar
 
@@ -20,10 +21,12 @@ from twicc.core.content_storage.readers import effective_current, load_current
 from twicc.core.enums import ItemKind, Provider
 from twicc.providers.antigravity import transcript
 from twicc.providers.antigravity.pairing import CallCursor, is_boundary, result_call_id
+from twicc.providers.antigravity.summaries import read_summary
 from twicc.providers.compute_base import (
     _EMPTY_ANALYSIS,
     BaseSessionCompute,
     ContentAnalysis,
+    CwdState,
     ToolResultInfo,
     ToolUseEntry,
 )
@@ -36,6 +39,8 @@ UNPAIRED = "agy-unpaired"
 # Stored lines read per step when rebuilding the open planner step in live mode.
 _WALK_CHUNK = 16
 # Arguments of ``agy`` tools that hold an absolute path (git root resolution).
+# A conversation with no summaries row yet is not asked again for this long (seconds).
+_CWD_MISS_SECONDS = 30.0
 _PATH_ARGS = ("Path", "AbsolutePath", "TargetFile", "DirectoryPath", "SearchPath", "Cwd", "File")
 
 
@@ -46,6 +51,8 @@ class AntigravitySessionCompute(BaseSessionCompute):
         super().__init__()
         # {session_id: CallCursor}, batch only: lives between begin/end_session_compute.
         self._cursors: dict[str, CallCursor] = {}
+        # {session_id: monotonic time of the last lookup that found no workspace}.
+        self._cwd_misses: dict[str, float] = {}
 
     # ── per-session lifecycle ─────────────────────────────────────────────
 
@@ -54,6 +61,25 @@ class AntigravitySessionCompute(BaseSessionCompute):
 
     def end_session_compute(self, session_id: str) -> None:
         self._cursors.pop(session_id, None)
+        self._cwd_misses.pop(session_id, None)
+
+    def fold_cwd(self, state: CwdState, parsed_json: dict, runtime: dict, session_id: str) -> CwdState:
+        """The transcript never states a working directory: read the conversation's workspace once.
+
+        Only until it is known (``state.first``), and a miss is not retried for 30 seconds, so the
+        summaries database is read once per session, never per line.
+        """
+        if state.first:
+            return state
+        missed_at = self._cwd_misses.get(session_id)
+        if missed_at is not None and time.monotonic() - missed_at < _CWD_MISS_SECONDS:
+            return state
+        summary = read_summary(session_id)
+        if summary is None or summary.cwd is None:
+            self._cwd_misses[session_id] = time.monotonic()
+            return state
+        self._cwd_misses.pop(session_id, None)
+        return CwdState(summary.cwd, summary.cwd, state.stated)
 
     # ── classification ────────────────────────────────────────────────────
 

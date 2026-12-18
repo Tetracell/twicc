@@ -99,6 +99,14 @@ def _summary(row: tuple) -> Summary:
     )
 
 
+def read_summary(conversation_id: str) -> Summary | None:
+    """One indexed lookup in a short-lived read-only connection (blocking: call from a thread)."""
+    from twicc.provider_homes import antigravity_summaries_db_path
+
+    with SummariesReader(antigravity_summaries_db_path()) as reader:
+        return reader.get(conversation_id)
+
+
 class SummariesReader:
     """A read-only connection to the summaries database, usable as a context manager.
 

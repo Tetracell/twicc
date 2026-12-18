@@ -15,10 +15,9 @@ from twicc.core.enums import ItemDisplayLevel, ItemKind, Provider
 from twicc.core.models import Project, Session, SessionItem, ToolResultLink
 from twicc.providers.antigravity import transcript
 from twicc.providers.antigravity.compute import UNPAIRED, AntigravitySessionCompute, get_compute
-from twicc.providers.antigravity.helpers import AntigravityHelpers
 from twicc.providers.antigravity.pairing import CallCursor, result_call_id
-from twicc.providers.helpers import get_provider_helpers_registry
 
+from tests.antigravity_support import registered  # noqa: F401 - a fixture
 from tests.live_sync_helpers import drain_live_sync
 
 FIXTURES = Path(__file__).parent / "fixtures" / "antigravity"
@@ -31,13 +30,6 @@ def records(name: str) -> list[dict]:
 @pytest.fixture
 def compute() -> AntigravitySessionCompute:
     return AntigravitySessionCompute()
-
-
-@pytest.fixture
-def registered(monkeypatch):
-    """Antigravity's helpers in the registry, for this test only (the gate stays off for the suite)."""
-    registry = get_provider_helpers_registry()
-    monkeypatch.setitem(registry._helpers, Provider.ANTIGRAVITY, AntigravityHelpers())
 
 
 def pairs(name: str) -> dict[int, str | None]:

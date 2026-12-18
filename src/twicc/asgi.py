@@ -556,9 +556,15 @@ class WSConsumer(KeptConnectionConsumerMixin, AsyncJsonWebsocketConsumer):
         self._browser_sender = None
         self._move_send_notices = deque()
         self._move_send_writer = None
-        self._provider_handlers: dict[Provider, object] = {
-            key: cls(self) for key, cls in self.PROVIDER_HANDLERS.items()
-        }
+        handlers = dict(self.PROVIDER_HANDLERS)
+        # Opt-in provider: absent until the user asks for it.
+        from twicc.providers.antigravity.gate import is_compiled_in
+
+        if is_compiled_in():
+            from twicc.providers.antigravity.ws import AntigravityWSHandler
+
+            handlers[Provider.ANTIGRAVITY] = AntigravityWSHandler
+        self._provider_handlers: dict[Provider, object] = {key: cls(self) for key, cls in handlers.items()}
 
     async def __call__(self, scope, receive, send):
         self._heartbeat_transport = HeartbeatTransport(receive, send, self.encode_json)
