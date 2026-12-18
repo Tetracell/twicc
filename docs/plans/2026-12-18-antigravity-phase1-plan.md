@@ -57,3 +57,13 @@ All steps are implemented, each as a tested commit, in this order: home and path
 
 **Not done, by design:** no UI (the frontend does not know the provider; phase 2), no way to drive `agy` (phase 3), no cost (no price table), no projectless fallback (see the design document's 2026-12-18 deviation note). Do **not** set `TWICC_ENABLE_ANTIGRAVITY` on a real instance yet: its API would return sessions of a provider the interface cannot display.
 
+## Follow-up (2026-12-18): read-only frontend
+
+Built after phase 1 (commit `a77dbe5a5`): the frontend registers the provider and renders its messages, thinking and one card per tool call, read-only. It is listed in pickers and settings only when `/api/bootstrap/` reports it (`frontend/src/providers/optIn.js`). Frontend tests on the container match their baseline (the same 3 failures), the production build and the i18n lint pass.
+
+**Not checked:** nobody has looked at it in a browser. **Not built:** per-tool result renderers, the "show full output" action for truncated results, a timeline filter entry, a specific icon.
+
+With the frontend present, the phase 1 warning about setting `TWICC_ENABLE_ANTIGRAVITY` on a real instance is lifted for reading sessions, subject to that visual check.
+
+**Note on the numbering:** the design document calls "MVP" both session viewing and driving `agy`. The remaining part (start, resume, interrupt and settings) is referred to as phase 3.
+
