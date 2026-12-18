@@ -173,6 +173,9 @@ class TestToolResults:
     def test_error_status_without_text_still_counts(self):
         assert tr.error_text({"status": "ERROR"}) == "Tool error"
 
+    def test_an_interrupted_step_is_not_a_success(self):
+        assert tr.error_text({"status": "CANCELED"}) == "Step was canceled"
+
     def test_error_text_of_a_failed_command_and_of_successes(self, multi):
         assert tr.error_text(multi[8]) == "Command exited with code 2"
         assert tr.error_text(multi[7]) is None

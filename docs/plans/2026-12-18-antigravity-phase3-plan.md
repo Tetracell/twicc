@@ -35,10 +35,18 @@ Start, send, resume, interrupt and approve, over `agy acp` (JSON-RPC 2.0, one JS
 
 ## Status
 
-Steps 1 to 4 and 6 are done, tested against a fake `agy acp`; step 5 (agent settings) and step 7 are not. Choices made in step 4:
+Steps 1 to 4, 6 and 7 are done; step 5 (agent settings) is not. Choices made in step 4:
 
 - A TwiCC-started session takes its project from the launch (`launches.py`), so it does not depend on the summaries row.
 - A message sent while a turn runs is refused: whether `agy` can be steered mid-turn is not known.
 - Attachments are refused for now.
 - Approval requests wait for the user; the approval timeout setting does not apply to them, as in the other providers' asking modes.
 - Step 6 came before step 5: sending, interrupting and approving work without any setting, on the defaults of `agy`.
+
+## End to end (step 7, `agy` 1.6.0, throwaway instance)
+
+Driven over the interface's WebSocket messages, not through a browser: new session and draft rekey, a denied command (not run), an allowed one (run), an interrupt during an approved `sleep 30`, stop, then resume with the conversation intact. The interrupted tool result has `status: CANCELED`, now read as a failure.
+
+Seen once and not reproduced in five tries: on the first session of a fresh data directory, a second message sent the instant the first turn ended was refused with "A session already owns this creation id" (the session record was probably not there yet).
+
+Not checked: any screen in a browser, and `agy`'s sign-in from the systemd service environment.

@@ -9,6 +9,7 @@ Format (``<antigravity home>/brain/<id>/.system_generated/logs/transcript.jsonl`
 verified on ``agy`` 1.6.0 and pinned by ``tests/fixtures/antigravity/``:
 
 - one JSON object per line, written once and not rewritten in place;
+- ``status`` is also ``CANCELED`` on the result of an interrupted step;
 - ``type`` is ``USER_INPUT``, ``PLANNER_RESPONSE``, ``GENERIC`` (a tool result)
   or ``SYSTEM_MESSAGE``; ``status`` is ``DONE``, ``RUNNING`` or ``ERROR`` (a tool
   that failed before or without running a command, e.g. a permission denial:
@@ -41,6 +42,7 @@ TYPE_SYSTEM_MESSAGE = "SYSTEM_MESSAGE"
 STATUS_DONE = "DONE"
 STATUS_RUNNING = "RUNNING"
 STATUS_ERROR = "ERROR"
+STATUS_CANCELED = "CANCELED"
 
 # ``agy`` suffixes the model id with the thinking level (``gemini-4-hydrogen-high``).
 EFFORT_SUFFIXES = ("none", "low", "medium", "high", "xhigh", "max")
@@ -239,13 +241,15 @@ def error_text(record: dict) -> str | None:
 
     Two failure shapes exist: a command that ran and exited non-zero (``exit_code``),
     and a tool refused or broken before running (``status`` ``ERROR`` with an ``error``
-    text, no ``exit_code``).
+    text, no ``exit_code``). A step the user interrupted (``CANCELED``) did not succeed either.
     """
     error = record.get("error")
     if isinstance(error, str) and error:
         return error
     if record.get("status") == STATUS_ERROR:
         return "Tool error"
+    if record.get("status") == STATUS_CANCELED:
+        return "Step was canceled"
     exit_code = record.get("exit_code")
     if isinstance(exit_code, int) and exit_code != 0:
         return f"Command exited with code {exit_code}"
