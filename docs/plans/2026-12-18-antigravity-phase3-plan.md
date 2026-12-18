@@ -8,6 +8,7 @@ Start, send, resume, interrupt and approve, over `agy acp` (JSON-RPC 2.0, one JS
 - **Permissions:** `agy` sends the request `session/request_permission` `{sessionId, toolCall: {toolCallId, name, args, kind, title, ...}, options}` with exactly two options: `{optionId: "allow", kind: "allow_once"}` and `{optionId: "deny", kind: "reject_once"}`. The reply is `{outcome: {outcome: "selected", optionId}}` or `{outcome: {outcome: "cancelled"}}`. A denial ends the tool call as `failed`; the turn goes on and ends with `end_turn`.
 - **Interrupt:** the notification `session/cancel` `{sessionId}` ends the running `session/prompt` with `stopReason: "cancelled"`; the process and the session stay usable.
 - Tool progress arrives as `session/update` `tool_call` / `tool_call_update` (with `rawOutput`).
+- **Resume:** `session/load` in a new process continues the conversation. It replays the history as `session/update` notifications, which TwiCC ignores. Checked through `AcpConnection`, with the transcript and the summaries row written as for any conversation.
 
 ## Decisions
 
@@ -19,7 +20,6 @@ Start, send, resume, interrupt and approve, over `agy acp` (JSON-RPC 2.0, one JS
 ## Open items
 
 - Where `_meta.antigravity.systemPrompt.append` goes in `session/new` and `session/load`.
-- Whether `session/load` replays history as updates on every resume (it does not matter for storage, only for the state machine).
 
 ## Steps (one tested commit each)
 
