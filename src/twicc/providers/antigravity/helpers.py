@@ -42,6 +42,7 @@ class AntigravityHelpers(BaseProviderHelpers):
     provider: ClassVar[Provider] = Provider.ANTIGRAVITY
     LABEL: ClassVar[str] = "Antigravity"
 
+    @property
     def current_compute_version(self) -> int | None:
         """Return :data:`settings.ANTIGRAVITY_COMPUTE_VERSION`; bump it when the pipeline learns a new mapping."""
         return settings.ANTIGRAVITY_COMPUTE_VERSION

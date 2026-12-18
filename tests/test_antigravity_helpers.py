@@ -39,7 +39,8 @@ class TestRegistration:
         assert helpers.provider == Provider.ANTIGRAVITY and helpers.LABEL == "Antigravity"
 
     def test_compute_version_is_the_setting(self, helpers):
-        assert helpers.current_compute_version() == 1
+        # A property, like the other providers': the compute reads it without calling it.
+        assert helpers.current_compute_version == 1
 
 
 class TestText:
