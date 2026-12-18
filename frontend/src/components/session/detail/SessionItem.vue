@@ -17,6 +17,9 @@ import CodexMessage from './items/codex/Message.vue'
 import CodexToolUse from './items/codex/ToolUse.vue'
 import CodexReasoning from './items/codex/Reasoning.vue'
 import CodexImageGeneration from './items/codex/ImageGeneration.vue'
+import AntigravityMessage from './items/antigravity/Message.vue'
+import AntigravityToolUse from './items/antigravity/ToolUse.vue'
+import AntigravityReasoning from './items/antigravity/Reasoning.vue'
 import UnknownEntry from './items/UnknownEntry.vue'
 import FailedSendBanner from './items/FailedSendBanner.vue'
 import BackgroundWorkStatus from './items/BackgroundWorkStatus.vue'
@@ -530,6 +533,47 @@ function toggleJsonView() {
                     v-else
                     :type="entryType"
                     :sub-type="content?.payload?.type || null"
+                    :data="content"
+                    :session-id="sessionId"
+                    :detail-key="`line:${lineNum}`"
+                />
+            </template>
+            <template v-else-if="sessionProvider === PROVIDER.ANTIGRAVITY">
+                <div v-if="kind === 'user_message'" ref="clampEl" class="user-message-body"
+                    :class="{ 'anchored-clamp': clampActive, 'is-overflowing': clampActive && showClampToggle, 'has-clamp-toggle': showClampToggle, 'is-clamp-expanded': clampEnabled && clampExpanded }"
+                    :style="clampEnabled ? clampStyle : null">
+                    <AntigravityMessage
+                        :data="content"
+                        kind="user_message"
+                        :session-id="sessionId"
+                        :line-num="lineNum"
+                    />
+                </div>
+                <AntigravityMessage
+                    v-else-if="kind === 'assistant_message'"
+                    :data="content"
+                    kind="assistant_message"
+                    :inline-context="inlineContext"
+                    :session-id="sessionId"
+                    :line-num="lineNum"
+                />
+                <AntigravityToolUse
+                    v-else-if="kind === 'tool_use'"
+                    :content="content"
+                    :project-id="projectId"
+                    :session-id="sessionId"
+                    :parent-session-id="parentSessionId"
+                    :line-num="lineNum"
+                />
+                <AntigravityReasoning
+                    v-else-if="kind === 'reasoning'"
+                    :data="content"
+                    :session-id="sessionId"
+                    :line-num="lineNum"
+                />
+                <UnknownEntry
+                    v-else
+                    :type="entryType"
                     :data="content"
                     :session-id="sessionId"
                     :detail-key="`line:${lineNum}`"

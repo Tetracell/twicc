@@ -1,4 +1,5 @@
 import { i18n } from '../i18n/index.js'
+import { isListed as isListedProvider, setBackendProviders } from './optIn.js'
 import { ClaudeCodeHelpers, claudeCodeHelpers } from './claude_code/helpers'
 import { ClaudeCodeToolHelpers, claudeCodeToolHelpers } from './claude_code/toolHelpers'
 import { claudeCodeWsHandler, respondToPendingRequest as respondToClaudeCodePendingRequest } from './claude_code/ws'
@@ -7,20 +8,26 @@ import { CodexHelpers, codexHelpers } from './codex/helpers'
 import { CodexToolHelpers, codexToolHelpers } from './codex/toolHelpers'
 import { codexWsHandler, respondToPendingRequest as respondToCodexPendingRequest } from './codex/ws'
 import { useCodexStore } from './codex/store'
+import { AntigravityHelpers, antigravityHelpers } from './antigravity/helpers'
+import { AntigravityToolHelpers, antigravityToolHelpers } from './antigravity/toolHelpers'
+import { antigravityWsHandler } from './antigravity/ws'
 
 const PROVIDER_HELPERS = {
     [ClaudeCodeHelpers.provider]: claudeCodeHelpers,
     [CodexHelpers.provider]: codexHelpers,
+    [AntigravityHelpers.provider]: antigravityHelpers,
 }
 
 const PROVIDER_TOOL_HELPERS = {
     [ClaudeCodeToolHelpers.provider]: claudeCodeToolHelpers,
     [CodexToolHelpers.provider]: codexToolHelpers,
+    [AntigravityToolHelpers.provider]: antigravityToolHelpers,
 }
 
 const PROVIDER_WS_HANDLERS = {
     [ClaudeCodeHelpers.provider]: claudeCodeWsHandler,
     [CodexHelpers.provider]: codexWsHandler,
+    [AntigravityHelpers.provider]: antigravityWsHandler,
 }
 
 // Pinia store factory per provider — used by generic dispatchers (bootstrap
@@ -48,8 +55,13 @@ export function getProviderStore(provider) {
     return factory ? factory() : null
 }
 
+const OPT_IN_PROVIDERS = new Set([AntigravityHelpers.provider])
+const isListed = (provider) => isListedProvider(provider, OPT_IN_PROVIDERS)
+
+export { setBackendProviders }
+
 export function getRegisteredProviders() {
-    return Object.keys(PROVIDER_HELPERS)
+    return Object.keys(PROVIDER_HELPERS).filter(isListed)
 }
 
 /**
@@ -107,7 +119,7 @@ export function getProviderIconColor(provider) {
  * key when a provider hasn't declared one.
  */
 export function getProviderOptions() {
-    return Object.entries(PROVIDER_HELPERS).map(([value, helpers]) => ({
+    return Object.entries(PROVIDER_HELPERS).filter(([value]) => isListed(value)).map(([value, helpers]) => ({
         value,
         label: helpers.constructor.label ?? value,
     }))

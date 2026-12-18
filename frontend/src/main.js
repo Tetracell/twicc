@@ -126,7 +126,7 @@ import { useTextToSpeechStore } from './stores/textToSpeech'
 import { useTipsStore } from './stores/tips'
 import { useHelpStore } from './stores/help'
 import { useAgentSettingsPresetsStore } from './stores/agentSettingsPresets'
-import { getProviderStore } from './providers'
+import { getProviderStore, setBackendProviders } from './providers'
 import { computeUsageData } from './utils/usage'
 import { subscribeDraftStorageBlocked } from './utils/draftStorage'
 import { installDraftStorageBlockedNotice } from './utils/draftStorageBlockedNotice'
@@ -283,6 +283,8 @@ async function initializeApp() {
                 // synchronously via ``getTwiccLaunchPrefix()`` (see
                 // ``frontend/src/utils/twiccLaunch.js``).
                 setTwiccLaunchPrefix(twicc_launch_prefix)
+                // Opt-in providers are listed only when the backend has them.
+                setBackendProviders(Object.keys(providers ?? {}))
                 // The projectless root, fixed for the page life: tool summaries
                 // show `projectless/<folder>/…` for the paths inside it.
                 setProjectlessRoot(bootstrapData.projectless_root)

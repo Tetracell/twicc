@@ -33,20 +33,20 @@ function closingIndex(start) {
 
 test('the clamp wraps the message content, not the failed-send banner', () => {
     const wrappers = clampWrappers()
-    assert.equal(wrappers.length, 2, 'one wrapper per provider branch')
+    assert.equal(wrappers.length, 3, 'one wrapper per provider branch')
     const banner = template.indexOf('<FailedSendBanner')
     assert.ok(banner > 0)
     for (const { index } of wrappers) {
         const end = closingIndex(index)
         assert.ok(end > 0 && end < banner, 'the wrapper closes before the failed-send banner')
         const inner = template.slice(index, end)
-        assert.match(inner, /<(ClaudeCodeMessage|CodexMessage)\b/)
+        assert.match(inner, /<(ClaudeCodeMessage|CodexMessage|AntigravityMessage)\b/)
         assert.doesNotMatch(inner, /FailedSendBanner|MessageTimestamp/)
     }
 })
 
 test('the clamp height never hides the first line of text', () => {
-    assert.equal(clampWrappers().length, 2)
+    assert.equal(clampWrappers().length, 3)
     for (const { tag } of clampWrappers()) assert.ok(tag.includes(':style="clampEnabled ? clampStyle : null"'), tag)
     // max(clamp, floor): the floor is the bottom of the first text line (attachments above it
     // included), or one line of the wrapper when the message has no text.
