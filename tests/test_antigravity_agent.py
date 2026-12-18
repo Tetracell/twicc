@@ -1,0 +1,129 @@
+"""The Antigravity agent over a fake ``agy acp`` process: turns, approvals, interrupt and stop."""
+
+import asyncio
+import os
+import sys
+from pathlib import Path
+
+import pytest
+
+from tests.antigravity_support import registered  # noqa: F401 - a fixture
+from tests.db_write_helpers import run_with_direct_writes
+from twicc.agent.states import AgentState
+from twicc.core.enums import Provider
+from twicc.providers.antigravity import connection as connection_module
+from twicc.providers.antigravity.agent import AntigravityAgent
+from twicc.providers.antigravity.agent_manager import AntigravityAgentManager
+from twicc.providers.antigravity.bin import AcpCommand
+from twicc.providers.antigravity.connection import AcpConnection
+from twicc.providers.helpers import AgentSettings, get_provider_helpers
+
+FAKE = str(Path(__file__).with_name("fake_agy_acp.py"))
+
+
+@pytest.fixture(autouse=True)
+def fake_agy(monkeypatch):
+    monkeypatch.setattr(
+        connection_module, "build_acp_command", lambda: AcpCommand([sys.executable, FAKE], dict(os.environ)),
+    )
+
+
+async def until(condition):
+    async with asyncio.timeout(10):
+        while not condition():
+            await asyncio.sleep(0.01)
+
+
+async def start(text, tmp_path):
+    connection = AcpConnection()
+    session_id = await connection.open(str(tmp_path))
+    agent = AntigravityAgent(session_id, "project", str(tmp_path), None, connection=connection)
+    states = []
+
+    async def on_state_change(changed):
+        states.append(changed.state)
+
+    await agent.start(text, on_state_change, resume=False)
+    return agent, states
+
+
+@pytest.mark.asyncio
+async def test_a_turn_gives_the_hand_back_and_the_process_stays(tmp_path):
+    agent, states = await start("hello", tmp_path)
+    await until(lambda: agent.state == AgentState.USER_TURN)
+    assert agent.session_id == "conversation-1"
+    assert states == [AgentState.ASSISTANT_TURN, AgentState.USER_TURN]
+    assert agent.get_pid() is not None
+
+    await agent.interrupt_or_kill("manual")
+    assert agent.state == AgentState.DEAD
+    assert agent.error is None
+    assert agent.get_pid() is None
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize(("answer", "expected"), [
+    ("deny", '{"optionId": "deny", "outcome": "selected"}'),
+    ("not offered", '{"outcome": "cancelled"}'),
+])
+async def test_a_permission_request_waits_for_the_user(tmp_path, answer, expected):
+    agent, _ = await start("permission", tmp_path)
+    await until(lambda: agent._pending_requests)
+    (request,) = agent._pending_requests.values()
+    assert (request.tool_name, request.tool_input) == ("run_command", {"CommandLine": "ls"})
+    assert await agent.send("too early") is False
+
+    assert agent.resolve_pending_request(request.request_id, answer)
+    # The fake reports the outcome it received as the turn's error.
+    await until(lambda: agent.state == AgentState.DEAD)
+    assert expected in agent.error
+    assert agent.error_ui_message["key"] == "backend.antigravity.turnFailed"
+
+
+@pytest.mark.asyncio
+async def test_soft_interrupt_ends_the_turn_and_keeps_the_session(tmp_path):
+    agent, _ = await start("wait", tmp_path)
+    assert await agent.soft_interrupt()
+    await until(lambda: agent.state == AgentState.USER_TURN)
+    assert await agent.send("again")
+    await until(lambda: agent.state == AgentState.USER_TURN)
+    await agent.interrupt_or_kill("manual")
+
+
+@pytest.mark.asyncio
+async def test_a_process_that_dies_fails_the_session(tmp_path):
+    agent, _ = await start("die", tmp_path)
+    await until(lambda: agent.state == AgentState.DEAD)
+    assert agent.kill_reason == "error"
+    assert agent.error_ui_message["key"] == "backend.antigravity.processExited"
+
+
+@pytest.mark.django_db(transaction=True)
+def test_the_manager_binds_the_draft_and_resumes_a_stopped_session(tmp_path, registered):
+    run_with_direct_writes(lambda: _drive_the_manager(tmp_path))
+
+
+async def _drive_the_manager(tmp_path):
+    from twicc.core.models import ProcessRun
+    from twicc.pending_titles import get_pending_title, set_pending_title
+    from twicc.providers.antigravity import launches
+
+    manager = AntigravityAgentManager()
+    settings = get_provider_helpers(Provider.ANTIGRAVITY).resolve_agent_settings(AgentSettings())
+    set_pending_title("draft", "My title")
+    try:
+        session_id = await manager.create_session("draft", "project", str(tmp_path), "hello", settings)
+        assert session_id == "conversation-1"
+        assert launches.launch_cwd(session_id) == str(tmp_path)
+        await until(lambda: manager.get_live_agent(session_id).state == AgentState.USER_TURN)
+        assert await ProcessRun.objects.filter(session_id=session_id).acount() == 1
+
+        await manager.kill_agent(session_id)
+        assert manager.get_live_agent(session_id) is None
+        assert await manager.send_to_session(session_id, "project", str(tmp_path), "again", settings)
+        await until(lambda: manager.get_live_agent(session_id).state == AgentState.USER_TURN)
+        assert await manager.send_to_session(session_id, "project", str(tmp_path), "", settings) is False
+    finally:
+        await manager.shutdown()
+        # The title moved from the draft id to the one ``agy`` gave; no session row took it here.
+        assert get_pending_title("draft") is None

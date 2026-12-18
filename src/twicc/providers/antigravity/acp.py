@@ -66,16 +66,27 @@ class AcpPeer:
 
     async def request(self, method: str, params: dict, *, timeout: float | None = None) -> Any:
         """Call ``method`` and return its result. Raises :class:`AcpError`, :class:`AcpClosed` or ``TimeoutError``."""
+        return await asyncio.wait_for(await self.start_request(method, params), timeout)
+
+    async def start_request(self, method: str, params: dict) -> asyncio.Future:
+        """Send a request and return the future of its result: what is sent next reaches the agent after it."""
         if self._closed:
             raise AcpClosed(method)
         request_id = next(self._ids)
         future = asyncio.get_running_loop().create_future()
         self._pending[request_id] = future
+        future.add_done_callback(lambda done: self._forget(request_id, done))
         try:
             await self._send({"id": request_id, "method": method, "params": params})
-            return await asyncio.wait_for(future, timeout)
-        finally:
-            self._pending.pop(request_id, None)
+        except BaseException:
+            future.cancel()
+            raise
+        return future
+
+    def _forget(self, request_id: int, future: asyncio.Future) -> None:
+        self._pending.pop(request_id, None)
+        if not future.cancelled():
+            future.exception()  # a failure nobody waits for any more is not worth a warning
 
     async def notify(self, method: str, params: dict) -> None:
         if self._closed:
@@ -156,7 +167,7 @@ class AcpPeer:
         if self._closed:
             return
         self._closed = True
-        for future in self._pending.values():
+        for future in list(self._pending.values()):
             if not future.done():
                 future.set_exception(AcpClosed("the agent closed the connection"))
         for task in self._handlers:

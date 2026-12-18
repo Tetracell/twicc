@@ -207,10 +207,3 @@ class TestRegistries:
         with override_settings(ANTIGRAVITY_ENABLED=True):
             assert Provider.ANTIGRAVITY in AgentManagerRegistry()._managers
             assert Provider.ANTIGRAVITY in OrchestratorRegistry()._orchestrators
-
-    @pytest.mark.asyncio
-    async def test_the_read_only_manager_refuses_to_start_an_agent(self):
-        from twicc.providers.antigravity.agent_manager import AntigravityAgentManager
-
-        with pytest.raises(NotImplementedError):
-            await AntigravityAgentManager()._create_agent("s", "p", "/w", resume=False, settings=None)

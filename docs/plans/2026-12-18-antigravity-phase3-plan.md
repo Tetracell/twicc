@@ -18,7 +18,6 @@ Start, send, resume, interrupt and approve, over `agy acp` (JSON-RPC 2.0, one JS
 
 ## Open items
 
-- When the `conversation_summaries` row of a new ACP session appears, relative to the first transcript lines. The watcher creates no session without a project (phase 1), so for a session TwiCC starts it must take the project from the launch (`session/new` gives the id and TwiCC knows the `cwd`), not wait for the row.
 - Where `_meta.antigravity.systemPrompt.append` goes in `session/new` and `session/load`.
 - Whether `session/load` replays history as updates on every resume (it does not matter for storage, only for the state machine).
 
@@ -33,3 +32,12 @@ Start, send, resume, interrupt and approve, over `agy acp` (JSON-RPC 2.0, one JS
 7. **End to end on the container** with a throwaway instance, including a denied command and an interrupt.
 
 `TWICC_ENABLE_ANTIGRAVITY` stays the gate for all of it.
+
+## Status
+
+Steps 1 to 4 are done, against a fake `agy acp`; the real one is only driven in step 7. Choices made in step 4:
+
+- A TwiCC-started session takes its project from the launch (`launches.py`), so it does not depend on the summaries row.
+- A message sent while a turn runs is refused: whether `agy` can be steered mid-turn is not known.
+- Attachments are refused for now.
+- Approval requests wait for the user; the approval timeout setting does not apply to them, as in the other providers' asking modes.

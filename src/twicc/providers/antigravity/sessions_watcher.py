@@ -3,8 +3,9 @@
 Everything generic (incremental sync, broadcasts, search indexing) is the base watcher's. What is
 Antigravity's own: which files are sessions, and which project a conversation belongs to, which
 the transcript does not say. That comes from ``conversation_summaries.db``, whose row appears
-only after the first turn: until then the file is not turned into a session (``row_ready`` False)
-and is looked at again, a few times over a minute, then on its next change.
+only after the first turn, or from the launch for a conversation TwiCC started. With neither, the
+file is not turned into a session (``row_ready`` False) and is looked at again, a few times over
+a minute, then on its next change.
 """
 
 from __future__ import annotations
@@ -18,6 +19,7 @@ from watchfiles import Change
 from twicc.core.models import SessionType
 from twicc.projectless import is_projectless, project_id_for_cwd, session_folder_of
 from twicc.provider_homes import antigravity_brain_dir
+from twicc.providers.antigravity import launches
 from twicc.providers.antigravity.compute import get_compute as _get_compute
 from twicc.providers.antigravity.layout import conversation_id_of, scan_transcripts
 from twicc.providers.antigravity.summaries import read_summary
@@ -52,7 +54,8 @@ class AntigravitySessionsWatcher(BaseSessionsWatcher):
         if conversation_id is None:
             return None
         summary = await asyncio.to_thread(read_summary, conversation_id)
-        if summary is None or summary.cwd is None:
+        cwd = (summary.cwd if summary is not None else None) or launches.launch_cwd(conversation_id)
+        if cwd is None:
             self._retry_later(path)
             return ParsedSessionFile(
                 project_id="", session_id=conversation_id, type=SessionType.SESSION,
@@ -60,11 +63,11 @@ class AntigravitySessionsWatcher(BaseSessionsWatcher):
             )
         self._retries.pop(path, None)
         self._cancel_retry(path)
-        project_id = project_id_for_cwd(summary.cwd)
+        project_id = project_id_for_cwd(cwd)
         return ParsedSessionFile(
             project_id, conversation_id, SessionType.SESSION, file_path=str(relative),
-            title=summary.title or None,
-            projectless_folder=session_folder_of(summary.cwd) if is_projectless(project_id) else None,
+            title=(summary.title or None) if summary is not None else None,
+            projectless_folder=session_folder_of(cwd) if is_projectless(project_id) else None,
         )
 
     def _retry_later(self, path: Path) -> None:
