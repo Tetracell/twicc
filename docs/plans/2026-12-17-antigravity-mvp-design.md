@@ -85,9 +85,9 @@ Observed line schema in `transcript.jsonl` / `transcript_full.jsonl`:
 ```json
 {
   "step_index": 1,
-  "source": "USER_EXPLICIT | MODEL",
-  "type": "USER_INPUT | PLANNER_RESPONSE | GENERIC",
-  "status": "DONE",
+  "source": "USER_EXPLICIT | MODEL | SYSTEM",
+  "type": "USER_INPUT | PLANNER_RESPONSE | GENERIC | SYSTEM_MESSAGE",
+  "status": "DONE | RUNNING",
   "created_at": "2026-12-18T04:26:21Z",
   "content": "...",
   "model": "gemini-4-hydrogen-high",
@@ -137,7 +137,9 @@ To satisfy TwiCC's relocatable-home invariant (`docs/plans/2026-09-02-provider-h
    - Both `agy -p --output-format stream-json` and `agy acp` write `brain/<conversation-id>/.system_generated/logs/transcript.jsonl` (and `transcript_full.jsonl`) **append-only with `status == "DONE"` lines** (`step_index: 0, 1, 2, ...`). This matches `BaseSessionsWatcher`'s `last_offset` invariant directly.
    - **Decision:** tail the compact `transcript.jsonl` only. Read `transcript_full.jsonl` lazily, one line at a time (by `step_index`), only for a line whose `truncated_fields` is non-empty and only when its full content is needed (display or search indexing). Never tail the full file by default: it can be much larger and most lines do not need it. `Session.file_path` stores the relative path under `antigravity_brain_dir()`, e.g. `<conversation-id>/.system_generated/logs/transcript.jsonl`.
    - **Cost rule:** compute and broadcast work per new line only, never per session. The append-only observation rests on a small sample (a few short transcripts); add a guard that, if a line before `last_offset` changes (size shrink or a rewritten prefix), the session is re-read once instead of trusted.
-   - Note on multi-tool steps: in `transcript.jsonl`, a `PLANNER_RESPONSE` may contain `tool_calls: [...]` (N calls), followed by N `GENERIC` tool-output lines in order. `compute.py` can synthesize deterministic `tool_use_id`s per `(step_index, call_idx)` and pair subsequent `GENERIC` lines sequentially—or read `call_<id>` when ACP `tool_call` updates arrive live.
+   - **Tool-result pairing (verified on real multi-tool fixtures, 2026-12-18):** a `PLANNER_RESPONSE` with N `tool_calls` is followed by exactly N `GENERIC` lines, in call order, including a mix of `write_file`, `read_file` and `run_command`. Result lines carry **no tool or call id**; the Nth `GENERIC` after the planner line answers its Nth call. `compute.py` synthesizes deterministic `tool_use_id`s per `(step_index, call_idx)` and pairs positionally. Positional pairing held when one of two parallel commands was slow, because the slow call gets an immediate placeholder result (next bullet) and keeps its position.
+- **Background tasks:** a command that outlives its wait window returns a `GENERIC` line with `status: "RUNNING"` ("running as a background task", with a task id and a log file URI). The real result arrives later as a separate `SYSTEM_MESSAGE` record (`source: "SYSTEM"`, wrapped in `<SYSTEM_MESSAGE>`, naming the task id). The `RUNNING` line is **not rewritten** when the task finishes (lines stay append-only). MVP: render the placeholder as the tool result and render the later `SYSTEM_MESSAGE` as a collapsible system item; do not try to merge them.
+- **Truncation:** a truncated compact line has `truncated_fields: ["content"]`, keeps the head and tail of the output, and contains a pointer to `.../brain/<id>/.system_generated/steps/<step_index>/output.txt`. `transcript_full.jsonl` has the whole output inline. For display, read the full line lazily (by `step_index`) as decided above.
 2. **Project (`cwd`) resolution (verified in §5 spike):**
    - Antigravity stores conversations under flat `brain/<uuid>/` directories, and maintains `conversation_summaries.db` (SQLite) at `<antigravity_home>/conversation_summaries.db`.
    - The `conversation_summaries` table stores `conversation_id`, `title`, `workspace_uris` (JSON array of `file://` URIs, e.g. `'["file:///tmp/agy-spike-proj"]'`), `step_count`, `status`, `parent_conversation_id`, `nesting_depth`, `app_data_dir`, and `last_modified_time`.
@@ -154,6 +156,7 @@ Subclass `BaseSessionCompute` (`src/twicc/providers/compute_base.py`):
 | :--- | :--- | :--- | :--- |
 | `type == "USER_INPUT"` | `USER_MESSAGE` | `ALWAYS` | Strip wrapper tags (`<USER_REQUEST>`, `<ADDITIONAL_METADATA>`, `<USER_SETTINGS_CHANGE>`) for display/search/timeline text while keeping raw source |
 | `type == "PLANNER_RESPONSE"` | `ASSISTANT_MESSAGE` (or `TOOL_USE` / split handling) | `ALWAYS` (if text present) / `COLLAPSIBLE` (if tool-only step) | Extract `content` text, `thinking` (collapsible reasoning), `tool_calls[]`, `model`, and token counts (`input_tokens`, `cache_read_tokens`, `output_tokens`) |
+| `type == "SYSTEM_MESSAGE"` | `SYSTEM` | `COLLAPSIBLE` | Not user input despite being wrapped in text; carries background-task completions. Show collapsed, never as a user message |
 | `type == "GENERIC"` (tool output) | `None` / `SYSTEM` | `DEBUG_ONLY` | Paired as `ToolResultLink` to its preceding `PLANNER_RESPONSE` tool call (pairing rule: sequential, in order, per §4.3; confirm against a multi-tool fixture in Phase 0) |
 | Other / status / error records | `API_ERROR` or `SYSTEM` | `ALWAYS` or `DEBUG_ONLY` | Map non-zero error/failure statuses cleanly |
 
@@ -219,7 +222,7 @@ All three pre-implementation checks passed against `agy 1.6.0` on the target con
 
 ## 6. Phased Implementation Plan (MVP)
 
-1. **Phase 0 — Fixtures:** the §5 spike is done. Remaining: capture small, sanitized fixtures in `tests/fixtures/antigravity/` (see §7), including one multi-tool transcript to confirm the call/result pairing, one with a truncated field, and one conversation with no summaries row.
+1. **Phase 0 — Fixtures (done 2026-12-18):** sanitized real transcripts are in `tests/fixtures/antigravity/` (see its README): a multi-tool run with a truncated field, a failing command and positional pairing, and a background-task run with a `RUNNING` placeholder and a later `SYSTEM_MESSAGE`. The "no summaries row" case needs no file (empty table; schema is included).
 2. **Phase 1 — Foundation & read-only sync:** `Provider.ANTIGRAVITY`, `provider_homes.py`, `constants.py`, `helpers.py` (parsing + model registry), `compute.py`, `initial_sync.py`, `sessions_watcher.py`, `orchestrator.py` (read-only discovery + viewing in DB & API), plus unit tests.
 3. **Phase 2 — Frontend viewing:** `frontend/src/providers/antigravity/` (`helpers.js`, `toolHelpers.js`, `store.js`, `ws.js`), `items/antigravity/` renderers, `SessionItem.vue`, i18n, and Vitest specs.
 4. **Phase 3 — Live execution (start / send / resume / stop):** `bin.py`, `auth.py`, `agent/manager.py`, `agent/agent.py` (ACP client), `ws.py`, `asgi.py`, `cli/antigravity.py`, and end-to-end tests on the Proxmox container.
