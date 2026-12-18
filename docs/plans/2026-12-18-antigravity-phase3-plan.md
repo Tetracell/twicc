@@ -1,0 +1,35 @@
+# Antigravity phase 3: driving `agy` from TwiCC
+
+Start, send, resume, interrupt and approve, over `agy acp` (JSON-RPC 2.0, one JSON object per line on stdio). Builds on the design document (§4) and the read-only work of phases 1 and 2.
+
+## Verified on `agy` 1.6.0 (2026-12-18)
+
+- `initialize` → `session/new` (`{cwd, mcpServers}`) → `session/prompt` work as in the design's §4.1. `session/new` reports the modes `default`, `accept-edits`, `auto`, `plan` and the options `model`, `thought_level`, `mode`.
+- **Permissions:** `agy` sends the request `session/request_permission` `{sessionId, toolCall: {toolCallId, name, args, kind, title, ...}, options}` with exactly two options: `{optionId: "allow", kind: "allow_once"}` and `{optionId: "deny", kind: "reject_once"}`. The reply is `{outcome: {outcome: "selected", optionId}}` or `{outcome: {outcome: "cancelled"}}`. A denial ends the tool call as `failed`; the turn goes on and ends with `end_turn`.
+- **Interrupt:** the notification `session/cancel` `{sessionId}` ends the running `session/prompt` with `stopReason: "cancelled"`; the process and the session stay usable.
+- Tool progress arrives as `session/update` `tool_call` / `tool_call_update` (with `rawOutput`).
+
+## Decisions
+
+- **Approvals are bridged to the UI from the start** (the design deferred this). The request is small and regular, and the alternative is letting `agy` act without asking. Allow and deny only, as `agy` offers.
+- **No "skip permissions" mode.** Only the four ACP modes are offered. Untrusted projects allow `default` and `plan`.
+- **One `agy acp` process per TwiCC agent**, like the other providers.
+- The transcript stays the only source of session items. ACP updates drive the agent state (and later live streaming), never the stored history.
+
+## Open items
+
+- When the `conversation_summaries` row of a new ACP session appears, relative to the first transcript lines. The watcher creates no session without a project (phase 1), so for a session TwiCC starts it must take the project from the launch (`session/new` gives the id and TwiCC knows the `cwd`), not wait for the row.
+- Where `_meta.antigravity.systemPrompt.append` goes in `session/new` and `session/load`.
+- Whether `session/load` replays history as updates on every resume (it does not matter for storage, only for the state machine).
+
+## Steps (one tested commit each)
+
+1. **Launch home.** `TWICC_ANTIGRAVITY_HOME` becomes a `.env`-only provider home (`PROVIDER_HOME_KEYS`, `provider_env_overlay`). `agy` takes it as `--gemini-dir <parent> --app-data-dir <name>`, so reading and writing use the same store.
+2. **ACP client** (`providers/antigravity/acp.py`): an asyncio JSON-RPC peer over a child's stdio: requests, notifications, requests from the agent. Tested against a fake agent process.
+3. **Binary and environment** (`bin.py`): locate `agy`, strip the inherited `ANTIGRAVITY_*` session markers from anything TwiCC launches.
+4. **Agent and manager** (`agent/`): state machine, start, resume, send, `soft_interrupt` (`session/cancel`), stop, approvals as pending requests, id rekey from the draft. Replaces the read-only manager.
+5. **Agent settings:** `selected_model` and `effort` read from `session/new`, `permission_mode`; applied between turns with `session/set_config_option`. Project defaults in both mirrors, CLI settings.
+6. **WebSocket, frontend:** sending enabled, setting selectors, approval form, i18n.
+7. **End to end on the container** with a throwaway instance, including a denied command and an interrupt.
+
+`TWICC_ENABLE_ANTIGRAVITY` stays the gate for all of it.
