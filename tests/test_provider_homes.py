@@ -220,11 +220,6 @@ class TestAntigravityHome:
         assert provider_homes.antigravity_brain_dir() == Path("/z/brain")
         assert provider_homes.antigravity_summaries_db_path() == Path("/z/conversation_summaries.db")
 
-    def test_not_part_of_the_launch_overlay_yet(self, homes, monkeypatch):
-        monkeypatch.setenv(provider_homes.ANTIGRAVITY_HOME_ENV, "/z")
-        provider_homes.reset_cache()
-        assert provider_homes.provider_env_overlay() == {}
-
     @pytest.mark.parametrize("value", ["", "rel/dir", "~/x"])
     def test_unusable_value_rejected(self, homes, monkeypatch, value):
         monkeypatch.setenv(provider_homes.ANTIGRAVITY_HOME_ENV, value)
@@ -310,3 +305,28 @@ def test_settings_module_imports_no_provider_module():
             imported.append(node.module)
             imported += [f"{node.module}.{alias.name}" for alias in node.names]
     assert not [name for name in imported if name.startswith("twicc.providers")], imported
+
+
+class TestAntigravityLaunch:
+    def test_the_default_store_passes_no_flags_and_no_variable(self, monkeypatch):
+        monkeypatch.delenv(provider_homes.ANTIGRAVITY_HOME_ENV, raising=False)
+        provider_homes.reset_cache()
+        try:
+            assert provider_homes.antigravity_launch_args() == []
+            assert provider_homes.ANTIGRAVITY_HOME_ENV not in provider_homes.provider_env_overlay()
+        finally:
+            monkeypatch.undo()
+            provider_homes.reset_cache()
+
+    def test_a_configured_store_is_split_into_the_two_flags(self, monkeypatch, tmp_path):
+        home = tmp_path / "gemini" / "agy-data"
+        monkeypatch.setenv(provider_homes.ANTIGRAVITY_HOME_ENV, str(home))
+        provider_homes.reset_cache()
+        try:
+            assert provider_homes.antigravity_launch_args() == [
+                "--gemini-dir", str(home.parent), "--app-data-dir", "agy-data",
+            ]
+            assert provider_homes.provider_env_overlay()[provider_homes.ANTIGRAVITY_HOME_ENV] == str(home)
+        finally:
+            monkeypatch.undo()
+            provider_homes.reset_cache()

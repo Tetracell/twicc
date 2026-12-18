@@ -12,10 +12,8 @@ variables, no alias:
 Antigravity (``agy``) is the exception: it has no home variable, only the
 ``--gemini-dir`` / ``--app-data-dir`` flags, so its store is located by the
 TwiCC-owned ``TWICC_ANTIGRAVITY_HOME`` (default ``~/.gemini/antigravity-cli``).
-It is read-only for now and is NOT yet a ``.env``-exclusive provider home
-(not in ``PROVIDER_HOME_KEYS``, not in :func:`provider_env_overlay`): that must
-change before TwiCC launches ``agy``. See
-docs/plans/2026-12-18-antigravity-phase1-plan.md.
+It is a ``.env``-exclusive provider home like the others. ``agy`` itself does
+not read it: launches pass it as flags (:func:`antigravity_launch_args`).
 
 Invariant: when a home is configured, no TwiCC code path, process or
 subprocess touches another provider home. Hence two rules: every read of a
@@ -282,6 +280,17 @@ def antigravity_home() -> ResolvedHome:
     return _resolve().antigravity
 
 
+def antigravity_launch_args() -> list[str]:
+    """The ``agy`` flags selecting the configured store; empty for the default one.
+
+    ``agy`` splits its app data dir into ``--gemini-dir`` and the ``--app-data-dir`` name inside it.
+    """
+    home = antigravity_home()
+    if home.raw is None:
+        return []
+    return ["--gemini-dir", str(home.path.parent), "--app-data-dir", home.path.name]
+
+
 def antigravity_brain_dir() -> Path:
     """``<antigravity home>/brain`` — one folder per conversation (``<id>/.system_generated/logs/transcript.jsonl``)."""
     return antigravity_home().path / "brain"
@@ -313,6 +322,8 @@ def provider_env_overlay() -> dict[str, str]:
         overlay["CLAUDE_SECURESTORAGE_CONFIG_DIR"] = resolved.claude_secure_storage.raw
     if resolved.codex.raw is not None:
         overlay["CODEX_HOME"] = resolved.codex.raw
+    if resolved.antigravity.raw is not None:
+        overlay[ANTIGRAVITY_HOME_ENV] = resolved.antigravity.raw
     return overlay
 
 
@@ -326,6 +337,8 @@ def describe_provider_homes() -> list[str]:
     elif secure.raw is not None:
         lines.append(_describe("Claude Code credentials", secure, "CLAUDE_SECURESTORAGE_CONFIG_DIR"))
     lines.append(_describe("Codex home", resolved.codex, "CODEX_HOME"))
+    if resolved.antigravity.raw is not None:
+        lines.append(_describe("Antigravity home", resolved.antigravity, ANTIGRAVITY_HOME_ENV))
     return lines
 
 
