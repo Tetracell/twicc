@@ -11,7 +11,7 @@ from tests.statistics_threads import keep_writer_threads, to_kept_thread
 from tests.test_session_move_targets import project
 from twicc.agent import session_move_gate as gate
 from twicc.agent.states import AgentState
-from twicc.core.enums import Provider
+from twicc.core.enums import Provider, compiled_in_providers
 from twicc.core.models import Project, ProjectlessFolder, Session, SessionMoveIntent, TimelineEvent, TimelineKind
 from twicc.core.services import projectless_folders, session_move as moves, session_rehome, trust
 from twicc.core.services.projectless_copy import CopyError, CopyReport, execute_copy
@@ -55,7 +55,7 @@ def setup(tmp_path, monkeypatch, provider_home):
     session_rehome.take_pending_rehomes()
 
 
-@pytest.mark.parametrize("provider", list(Provider))
+@pytest.mark.parametrize("provider", compiled_in_providers())
 @pytest.mark.parametrize("destination", [True, False, None, "inherit"])
 @pytest.mark.parametrize("source_trust", [True, False, None])
 async def test_trust_matrix_at_execution(setup, provider, destination, source_trust):
@@ -697,7 +697,7 @@ async def _set_folder_trust(folder, trusted):
     await ProjectlessFolder.objects.filter(path=folder).aupdate(trusted=trusted)
 
 
-@pytest.mark.parametrize("provider", list(Provider))
+@pytest.mark.parametrize("provider", compiled_in_providers())
 @pytest.mark.parametrize("folder_trusted", [False, True])
 async def test_source_trust_is_folder_decision(setup, projectless, provider, folder_trusted):
     s = setup

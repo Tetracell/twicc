@@ -572,10 +572,10 @@ def read_sweep_state() -> SweepState | None:
 
 def compression_policy_versions() -> dict:
     """Each provider's current compression policy: a changed one makes every no-gain row worth a new try."""
-    from twicc.core.enums import Provider
+    from twicc.core.enums import compiled_in_providers
 
     versions = {}
-    for provider in Provider:
+    for provider in compiled_in_providers():
         entry = get_provider_dictionary(provider.value)
         if entry is not None:
             versions[provider.value] = compression_policy_version(provider.value, entry.row.id, dictionary=entry.row)

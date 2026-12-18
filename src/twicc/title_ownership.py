@@ -7,7 +7,7 @@ from contextvars import ContextVar
 from typing import TYPE_CHECKING, NamedTuple
 
 from twicc.agent.states import AgentState
-from twicc.core.enums import Provider
+from twicc.core.enums import Provider, compiled_in_providers
 
 if TYPE_CHECKING:
     from twicc.agent.base_agent import BaseAgent
@@ -31,7 +31,7 @@ def capture_title_run(session_id: str, provider: Provider | None = None) -> Titl
     from twicc.agent.registry import get_agent_manager_registry
 
     registry = get_agent_manager_registry()
-    for candidate in (provider,) if provider is not None else Provider:
+    for candidate in (provider,) if provider is not None else compiled_in_providers():
         manager = registry.get(candidate)
         agent = getattr(manager, "_agents", {}).get(session_id)
         if agent is not None and agent.state != AgentState.DEAD:

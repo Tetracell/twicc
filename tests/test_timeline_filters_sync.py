@@ -9,7 +9,7 @@ from pathlib import Path
 
 import orjson
 
-from twicc.core.enums import Provider
+from twicc.core.enums import Provider, compiled_in_providers
 from twicc.core.models import TimelineKind
 from twicc.core.services.timeline_filters import (
     AUTHORS, FAMILIES, PROBLEM_REASONS, PROBLEM_WORKFLOW_STATUSES, VIEWS, view_kinds,
@@ -52,7 +52,7 @@ def test_frontend_keys_match_the_backend():
         "value": "messages", "label": "Messages", "hint": "user messages, assistant finals",
     }
     assert frontend["authors"] == list(AUTHORS)
-    assert frontend["providers"] == [provider.value for provider in Provider]
+    assert frontend["providers"] == [provider.value for provider in compiled_in_providers()]
     assert sorted(frontend["problemReasons"]) == sorted(PROBLEM_REASONS)
     assert sorted(frontend["problemWorkflowStatuses"]) == sorted(PROBLEM_WORKFLOW_STATUSES)
     # A stopped turn is a problem on both sides: danger in the frontend, listed by "Waits and problems" on the server.

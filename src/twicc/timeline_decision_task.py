@@ -404,7 +404,12 @@ def _source_fully_read(session_id):
     if row is None or not row[1]:
         return True
     provider, file_path, last_offset = row
-    root = provider_homes.claude_projects_dir() if provider == Provider.CLAUDE_CODE else provider_homes.codex_sessions_dir()
+    if provider == Provider.CLAUDE_CODE:
+        root = provider_homes.claude_projects_dir()
+    elif provider == Provider.ANTIGRAVITY:
+        root = provider_homes.antigravity_brain_dir()
+    else:
+        root = provider_homes.codex_sessions_dir()
     try:
         size = (root / file_path).stat().st_size
     except OSError:

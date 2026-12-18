@@ -338,7 +338,7 @@ def update_project_main(
     from twicc.cli._drop_request.discovery import ServerDownError
     from twicc.cli._drop_request.output import emit_final, emit_validation_errors
     from twicc.cli._drop_request.validation import ValidationError
-    from twicc.core.enums import Provider
+    from twicc.core.enums import compiled_in_providers
     from twicc.core.models import Project
     from twicc.projects import validate_project_name_format
     from twicc.workspaces import MAX_BROWSER_URL_LABEL_LENGTH, validate_browser_url, validate_color
@@ -496,7 +496,7 @@ def update_project_main(
             errors.append(ValidationError(e.field, e.code, e.message))
 
     if default_provider is not None:
-        valid_providers = sorted(p.value for p in Provider)
+        valid_providers = sorted(p.value for p in compiled_in_providers())
         if default_provider not in valid_providers:
             errors.append(ValidationError(
                 "--default-provider", "invalid_provider",

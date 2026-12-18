@@ -17,7 +17,7 @@ from twicc import search, title_auto_task
 from twicc.agent.base_agent import BaseAgent
 from twicc.agent.base_manager import BaseAgentManager
 from twicc.agent.states import AgentState
-from twicc.core.enums import Provider
+from twicc.core.enums import Provider, compiled_in_providers
 from twicc.core.models import ProcessRun, Project, Session, SessionItem, SessionType
 from twicc.core.prepared_models import prepared_refresh
 from twicc.core.services.session_update import apply_session_archived_change
@@ -92,7 +92,7 @@ def watcher_for(provider):
 
 
 # ``session_file`` dates its lines 2026-10-04: freeze the clock one day later so the content storage sees a hot session.
-@pytest.mark.parametrize("provider", list(Provider))
+@pytest.mark.parametrize("provider", compiled_in_providers())
 @pytest.mark.parametrize(("search_failure", "user"), [(False, True), (True, True), (False, False)])
 @pytest.mark.usefixtures("frozen_now")
 @pytest.mark.frozen_now_at(datetime(2026, 10, 5, 12, tzinfo=UTC))
@@ -178,7 +178,7 @@ def manager_agent(provider, session):
     return manager, agent
 
 
-@pytest.mark.parametrize("provider", list(Provider))
+@pytest.mark.parametrize("provider", compiled_in_providers())
 def test_real_resume_registration_permanently_revokes_previous_final_check(monkeypatch, provider):
     from twicc.title_ownership import authorize_final_title_check, title_run_is_current
 
@@ -202,7 +202,7 @@ def test_real_resume_registration_permanently_revokes_previous_final_check(monke
     assert not title_run_is_current(final)
 
 
-@pytest.mark.parametrize("provider", list(Provider))
+@pytest.mark.parametrize("provider", compiled_in_providers())
 @pytest.mark.parametrize("reason", [
     "manual", "force", "archived", "shutdown", "startup-failed", "apply-settings",
     "cron_restart_timeout", "timeout_starting", "timeout_user_turn", "timeout_assistant_turn", None,
@@ -240,7 +240,7 @@ def test_dead_requests_only_deliberate_stop_after_real_manager_cleanup(monkeypat
     assert recorded == ([(session.id, True)] if reason in {"manual", "force", "archived"} else [])
 
 
-@pytest.mark.parametrize("provider", list(Provider))
+@pytest.mark.parametrize("provider", compiled_in_providers())
 def test_user_turn_finished_does_not_request_title(monkeypatch, requests, provider):
     session = Session.objects.create(id="finished", project=Project.objects.create(id="finish-project"), provider=provider)
     manager, agent = manager_agent(provider, session)
@@ -341,7 +341,7 @@ def test_bulk_archive_requests_only_final_selected_ids(monkeypatch, requests, dr
     assert archived == {"selected-one": not dry_run, "active": False, "became-active": False}
 
 
-@pytest.mark.parametrize("provider", list(Provider))
+@pytest.mark.parametrize("provider", compiled_in_providers())
 def test_startup_initial_sync_does_not_request_title(provider_home, requests, provider):
     session_file(provider_home, provider, "startup-title")
     initial_sync = importlib.import_module(f"twicc.providers.{provider.value}.initial_sync")

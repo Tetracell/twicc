@@ -38,7 +38,8 @@ def test_the_suite_runs_on_the_isolated_data_dir():
 
 def test_no_instance_configuration_is_inherited():
     """Neither the ``.env`` nor the launching environment configures the tests."""
-    allowed = settings_test._TEST_SWITCHES | {"TWICC_DATA_DIR", "TWICC_BIN"}  # TWICC_BIN: set by twicc.settings
+    # TWICC_BIN: set by twicc.settings. The Antigravity home: pointed at the throwaway root by settings_test.
+    allowed = settings_test._TEST_SWITCHES | {"TWICC_DATA_DIR", "TWICC_BIN", "TWICC_ANTIGRAVITY_HOME"}
     assert sorted(key for key in os.environ if key.startswith("TWICC_") and key not in allowed) == []
 
 

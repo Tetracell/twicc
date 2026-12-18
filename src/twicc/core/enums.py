@@ -46,6 +46,24 @@ class Provider(StrEnum):
     """Backend provider that produced a session."""
     CLAUDE_CODE = "claude_code"
     CODEX = "codex"
+    # Keep new members LAST: "first enabled provider" fallbacks follow this order,
+    # so appending never changes which provider an existing install falls back to.
+    ANTIGRAVITY = "antigravity"
+
+
+def compiled_in_providers() -> tuple[Provider, ...]:
+    """The providers this install ships, in enum order.
+
+    Every provider but the opt-in ones (Antigravity, ``TWICC_ENABLE_ANTIGRAVITY``). Use it
+    wherever "every provider" means "every provider a user can have", instead of looping
+    over :class:`Provider`, which also lists the ones that are switched off.
+    """
+    from django.conf import settings
+
+    return tuple(
+        provider for provider in Provider
+        if provider is not Provider.ANTIGRAVITY or getattr(settings, "ANTIGRAVITY_ENABLED", False)
+    )
 
 
 class ShareKind(StrEnum):

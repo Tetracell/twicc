@@ -107,7 +107,10 @@ def load_help_context() -> HelpContext:
     providers: list[str] = []
     presets_by_provider: dict[str, list[str]] = {}
     for p in Provider:
-        if p.value in disabled:
+        # Only providers this table describes: a provider that can create sessions through
+        # the CLI has an entry in ``_PER_PROVIDER``; one that is read-only (or not yet
+        # wired) has none and must not be advertised in ``--help``.
+        if p.value in disabled or p.value not in _PER_PROVIDER:
             continue
         providers.append(p.value)
         try:

@@ -403,6 +403,7 @@ LOGGING = {
 # rules change to trigger recomputation. ``None`` declares "no compute pipeline
 # yet" — sessions of that provider are reported up-to-date as-is.
 CLAUDE_CODE_COMPUTE_VERSION = 117  # 117: timeline creation rows from the compute; 116: root compute and unified statistics; 115: progressive extracted content storage; 114: deduplicate inline publication UUID replay; 113: canonical inline publication catalogs; 112: exact aggregate baselines; 111: indexed historical resolution; 110: agent control calls and run ends; 109: nested links and queue completions; 108: dedup task tool_use replay against compaction-duplicated JSONL lines + repair corrupted twiccTasksData snapshots (107 = repair agent links wrongly flipped to background by SendMessage-continuation notifications, 106 = plan_paths from subagent writes too, 105 = Session.plan_paths backfill)
+ANTIGRAVITY_COMPUTE_VERSION = 1  # 1: first version
 CODEX_COMPUTE_VERSION = 58  # 58: timeline creation rows from the compute; 57: root compute and unified statistics; 56: progressive extracted content storage; 55: canonical inline publication catalogs; 54: durable async question lifecycle; 53: native task_complete errors become visible API errors; 52: exact aggregate baselines; 51: indexed historical resolution; 50: agent control calls and run ends; 49: TwiCC-injected commands and plan answers classified from the rewritten item (48: canonical paginated history with automatic legacy rollout migration, 47: multi-agent v2 NEW_TASK opening message, 46: multi-agent v2 subagent linkage)
 
 # Search index version
@@ -495,6 +496,13 @@ TELEMETRY_ENDPOINT = (
 # Idempotent once the key exists, so user toggles from Settings are preserved.
 # Used by devctl in worktree mode so dev servers come up without prompting.
 AUTO_ENABLE_PROVIDERS = os.environ.get("TWICC_AUTO_ENABLE_PROVIDERS", "").strip().lower() in ("1", "true", "yes")
+
+# Antigravity (``agy``) provider: opt-in, off by default.
+# A registered provider counts as enabled unless the user listed it in ``disabledProviders``,
+# so merely shipping the provider would switch it on for every existing install, and the
+# frontend does not know it yet. While this is off the provider is not registered at all
+# (see ``twicc.providers.antigravity.gate``). Set TWICC_ENABLE_ANTIGRAVITY=1 to register it.
+ANTIGRAVITY_ENABLED = os.environ.get("TWICC_ENABLE_ANTIGRAVITY", "").strip().lower() in ("1", "true", "yes")
 
 # Default of the per-device tips toggle (Settings > Tips)
 # Set TWICC_TIPS_DEFAULT_OFF=1 to turn tips OFF for a browser that never chose.

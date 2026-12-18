@@ -452,8 +452,11 @@ class HistoryFactContext:
 
         if self.provider == Provider.CODEX:
             from twicc.providers.codex.history_facts import tool_calls
-        else:
+        elif self.provider == Provider.CLAUDE_CODE:
             from twicc.providers.claude_code.history_facts import tool_calls
+        else:
+            # Never parse another provider's lines with Claude's block shape.
+            return ()
         return tool_calls(parsed)
 
     def _source_items(self, kind: str, key: str, *, before_line: int):

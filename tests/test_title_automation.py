@@ -14,7 +14,7 @@ from tests.row_copies import own_copies
 from tests.row_snapshots import built_once
 from twicc import pending_titles, title_echo
 from twicc.agent.states import AgentState
-from twicc.core.enums import ItemKind, Provider
+from twicc.core.enums import ItemKind, Provider, compiled_in_providers
 from twicc.core.models import Project, Session, SessionItem, SessionType
 from twicc.core.prepared_models import prepared_refresh
 from twicc.providers import db_writer
@@ -136,7 +136,7 @@ def assert_untouched(env, session, count=1, at=OLD):
     assert env.pushes == []
 
 
-@pytest.mark.parametrize("provider", list(Provider))
+@pytest.mark.parametrize("provider", compiled_in_providers())
 def test_external_session_never_generates_or_changes_cadence(env, session, provider):
     Session.objects.filter(pk=session.pk).update(provider=provider)
     env.agents.clear()
@@ -146,7 +146,7 @@ def test_external_session_never_generates_or_changes_cadence(env, session, provi
     assert env.calls == []
 
 
-@pytest.mark.parametrize("provider", list(Provider))
+@pytest.mark.parametrize("provider", compiled_in_providers())
 @pytest.mark.parametrize("change", ["stop", "dead", "resume"])
 def test_generation_result_from_previous_agent_is_discarded(env, session, provider, change):
     Session.objects.filter(pk=session.pk).update(provider=provider)
@@ -166,7 +166,7 @@ def test_generation_result_from_previous_agent_is_discarded(env, session, provid
     assert_untouched(env, session)
 
 
-@pytest.mark.parametrize("provider", list(Provider))
+@pytest.mark.parametrize("provider", compiled_in_providers())
 @pytest.mark.parametrize("outcome", ["changed", "kept", "failure"])
 def test_agent_stopped_between_snapshot_and_sql_does_not_write(env, session, monkeypatch, provider, outcome):
     Session.objects.filter(pk=session.pk).update(provider=provider)
