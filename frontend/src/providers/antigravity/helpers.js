@@ -3,9 +3,8 @@ import { PROVIDER, SYNTHETIC_ITEM } from '../../constants'
 import { userRequestText } from './canonical'
 
 /**
- * Antigravity (``agy``) provider helpers. Sessions are read-only for now: the
- * backend does not drive ``agy`` yet, so nothing can be sent, interrupted or
- * configured, and there is no usage, status page, command or auth surface.
+ * Antigravity (``agy``) provider helpers. Messages can be sent and a turn interrupted; there is no
+ * agent setting, attachment, usage, status page, command or auth surface yet.
  */
 export class AntigravityHelpers extends BaseProviderHelpers {
     static provider = PROVIDER.ANTIGRAVITY
@@ -14,7 +13,11 @@ export class AntigravityHelpers extends BaseProviderHelpers {
     static iconColor = 'var(--wa-color-blue-60)'
 
     canSendMessage() {
-        return false
+        return true
+    }
+
+    canInterruptTurn() {
+        return true
     }
 
     canStopSubagent() {
@@ -22,8 +25,7 @@ export class AntigravityHelpers extends BaseProviderHelpers {
     }
 
     buildOptimisticUserMessageContent(text) {
-        // Never reached while ``canSendMessage()`` is false; kept shaped like a
-        // real line so a future send path cannot render an unreadable bubble.
+        // Shaped like a real transcript line, so it renders like the one that replaces it.
         return {
             type: 'USER_INPUT',
             content: `<USER_REQUEST>\n${text}\n</USER_REQUEST>`,

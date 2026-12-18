@@ -127,3 +127,23 @@ async def _drive_the_manager(tmp_path):
         await manager.shutdown()
         # The title moved from the draft id to the one ``agy`` gave; no session row took it here.
         assert get_pending_title("draft") is None
+
+
+@pytest.mark.asyncio
+async def test_the_answer_to_an_approval_reaches_the_manager(monkeypatch):
+    from twicc.agent import registry
+    from twicc.providers.antigravity.ws import AntigravityWSHandler
+
+    answers = []
+
+    class Manager:
+        async def resolve_pending_request(self, *args):
+            answers.append(args)
+            return True
+
+    monkeypatch.setattr(registry, "get_agent_manager_registry", lambda: {Provider.ANTIGRAVITY: Manager()})
+    handler = AntigravityWSHandler(None)
+    message = {"session_id": "s", "request_id": "r", "decision": "allow"}
+    assert await handler.dispatch("pending_request_response", message)
+    assert await handler.dispatch("pending_request_response", {**message, "decision": "always"})
+    assert answers == [("s", "r", "allow")]

@@ -35,9 +35,10 @@ Start, send, resume, interrupt and approve, over `agy acp` (JSON-RPC 2.0, one JS
 
 ## Status
 
-Steps 1 to 4 are done, against a fake `agy acp`; the real one is only driven in step 7. Choices made in step 4:
+Steps 1 to 4 and 6 are done, tested against a fake `agy acp`; step 5 (agent settings) and step 7 are not. Choices made in step 4:
 
 - A TwiCC-started session takes its project from the launch (`launches.py`), so it does not depend on the summaries row.
 - A message sent while a turn runs is refused: whether `agy` can be steered mid-turn is not known.
 - Attachments are refused for now.
 - Approval requests wait for the user; the approval timeout setting does not apply to them, as in the other providers' asking modes.
+- Step 6 came before step 5: sending, interrupting and approving work without any setting, on the defaults of `agy`.

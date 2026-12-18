@@ -10,7 +10,7 @@ import { codexWsHandler, respondToPendingRequest as respondToCodexPendingRequest
 import { useCodexStore } from './codex/store'
 import { AntigravityHelpers, antigravityHelpers } from './antigravity/helpers'
 import { AntigravityToolHelpers, antigravityToolHelpers } from './antigravity/toolHelpers'
-import { antigravityWsHandler } from './antigravity/ws'
+import { antigravityWsHandler, respondToPendingRequest as respondToAntigravityPendingRequest } from './antigravity/ws'
 
 const PROVIDER_HELPERS = {
     [ClaudeCodeHelpers.provider]: claudeCodeHelpers,
@@ -128,6 +128,7 @@ export function getProviderOptions() {
 const PENDING_REQUEST_SENDERS = {
     [ClaudeCodeHelpers.provider]: respondToClaudeCodePendingRequest,
     [CodexHelpers.provider]: respondToCodexPendingRequest,
+    [AntigravityHelpers.provider]: respondToAntigravityPendingRequest,
 }
 
 /**
@@ -142,6 +143,7 @@ const PENDING_REQUEST_SENDERS = {
  *                  message?, action?: 'submit' | 'partial' | 'cancel', answers? }
  * - codex:       { tool_name: 'commandExecution' | 'fileChange' | 'permissions',
  *                  decision?: <string|dict>, permissions?, scope?, strictAutoReview? }
+ * - antigravity: { decision: 'allow' | 'deny' }
  *
  * @returns {boolean} True if the message was sent.
  */
