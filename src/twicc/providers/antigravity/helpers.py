@@ -42,6 +42,21 @@ class AntigravityHelpers(BaseProviderHelpers):
     provider: ClassVar[Provider] = Provider.ANTIGRAVITY
     LABEL: ClassVar[str] = "Antigravity"
 
+    # What ``agy`` sets in the processes of its own sessions. Narrow on purpose: any other
+    # ``ANTIGRAVITY_*`` variable is the user's configuration.
+    _SESSION_ENV_NAMES: ClassVar[frozenset[str]] = frozenset({
+        "ANTIGRAVITY_LS_ADDRESS",
+        "ANTIGRAVITY_CSRF_TOKEN",
+        "ANTIGRAVITY_CONVERSATION_ID",
+    })
+    _SESSION_ENV_PREFIX: ClassVar[str] = "ANTIGRAVITY_PROJECT_"
+
+    def purge_env_vars(self, env: dict) -> None:
+        """Strip the markers of an enclosing ``agy`` session from ``env`` in place."""
+        for key in list(env):
+            if key in self._SESSION_ENV_NAMES or key.startswith(self._SESSION_ENV_PREFIX):
+                del env[key]
+
     @property
     def current_compute_version(self) -> int | None:
         """Return :data:`settings.ANTIGRAVITY_COMPUTE_VERSION`; bump it when the pipeline learns a new mapping."""
