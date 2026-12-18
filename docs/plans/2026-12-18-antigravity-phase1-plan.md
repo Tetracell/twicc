@@ -48,3 +48,12 @@ Per-line incremental work only; `transcript_full.jsonl` is never tailed (preview
 ## 5. Out of scope here
 
 Frontend; starting, resuming or stopping sessions; approvals and questions; usage and pricing polling; plans and artifacts tabs; skills and MCP injection; subagents; CHANGELOG entry (only on explicit request).
+
+## Status (2026-12-18): phase 1 done
+
+All steps are implemented, each as a tested commit, in this order: home and paths, transcript parsing, summaries reader, the enum and its gate (with the audit of every "all providers" loop), helpers, compute and pairing, then watcher, initial sync, orchestrator and the gated registrations. The full suite matches the pre-change baseline exactly (the same 9 failures that exist without these changes, none new).
+
+**Container check (step 8), on the real Antigravity store:** a throwaway instance (its own data directory, Claude and Codex disabled, port 3600) found 8 conversations, created 6 sessions in 5 projects with the right working directories, and skipped the 2 that have no summaries row. The multi-tool conversation had its six results linked to the right calls with the right tool names and the one failing command flagged as an error; item kinds and display levels were as designed; every session had compute version 1. A new `agy -p` run in a new folder appeared by itself, in its own project, within seconds. The instance was stopped afterwards; the running service was never touched.
+
+**Not done, by design:** no UI (the frontend does not know the provider; phase 2), no way to drive `agy` (phase 3), no cost (no price table), no projectless fallback (see the design document's 2026-12-18 deviation note). Do **not** set `TWICC_ENABLE_ANTIGRAVITY` on a real instance yet: its API would return sessions of a provider the interface cannot display.
+
