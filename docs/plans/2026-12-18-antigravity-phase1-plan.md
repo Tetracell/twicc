@@ -27,6 +27,8 @@ Methods tied to features deferred by the design (agents/subagents, task tools, q
 
 ## 3. Work breakdown and commit order
 
+**Reordering found while starting step 4 (2026-12-18):** the existing compute tests create a `Session(provider=...)` and run the real batch and live pipelines (see `tests/test_claude_code_mode_compute.py`, `tests/live_sync_helpers.py`), and the base compute looks the provider's helpers up through `get_provider_helpers(provider)`. So a provider cannot be tested end to end before `Provider.ANTIGRAVITY` exists and its helpers are registered. Steps 5 (helpers) and the enum, the `Provider` loop review and the opt-in default (the first part of step 7) therefore move **before** step 4. The orchestrator, agent manager and WebSocket handler registrations stay last. Steps 1 to 3 are done (`provider_homes`, `transcript.py`, `summaries.py`).
+
 Each step is one commit, tests passing on the container before the next. Wiring (step 7) comes last so the app is never registered with a half-built provider.
 
 1. **Constants and paths:** `providers/antigravity/constants.py` (Django-free), `provider_homes.py` accessors (`antigravity_home`, `antigravity_brain_dir`, overlay entry, description), `ANTIGRAVITY_COMPUTE_VERSION` in `settings.py`. Tests: home resolution and `.env` override.

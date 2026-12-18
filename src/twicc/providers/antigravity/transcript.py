@@ -45,18 +45,21 @@ STATUS_ERROR = "ERROR"
 # ``agy`` suffixes the model id with the thinking level (``gemini-4-hydrogen-high``).
 EFFORT_SUFFIXES = ("none", "low", "medium", "high", "xhigh", "max")
 
-_USER_REQUEST = re.compile(r"<USER_REQUEST>\n?(.*?)\n?</USER_REQUEST>", re.DOTALL)
-_ADDITIONAL_METADATA = re.compile(r"<ADDITIONAL_METADATA>\n?(.*?)\n?</ADDITIONAL_METADATA>", re.DOTALL)
-_SETTINGS_CHANGE = re.compile(r"<USER_SETTINGS_CHANGE>\n?(.*?)\n?</USER_SETTINGS_CHANGE>", re.DOTALL)
+_REQUEST_TAG = "USER_REQUEST"
+_METADATA_TAG = "ADDITIONAL_METADATA"
+_SETTINGS_TAG = "USER_SETTINGS_CHANGE"
 _RESULT_HEADER = re.compile(r"\A(?:Created At: (?P<created>\S+)\n)?(?:Completed At: (?P<completed>\S+)\n)?")
 _OUTPUT_FILE = re.compile(r"full output in a file at (?P<uri>file://\S+?)\.(?:\s|$)")
 _BACKGROUND_TASK = re.compile(r"running as a background task with task id: (?P<id>\S+)", re.IGNORECASE)
 _SYSTEM_SENDER = re.compile(r"\bsender=(?P<sender>\S+)")
+# The log trailer is a ``file://`` URI: a task whose own output ends with a line "Log: x" is not mistaken for it.
 _SYSTEM_TASK_RESULT = re.compile(
-    r'Task id "(?P<id>[^"]+)" finished with result:\n(?P<body>.*?)(?:\nLog: (?P<log>\S+))?\s*\Z',
+    r'Task id "(?P<id>[^"]+)" finished with result:\n(?P<body>.*?)(?:\nLog: (?P<log>file://\S+))?\s*\Z',
     re.DOTALL,
 )
-_SYSTEM_BLOCK = re.compile(r"<SYSTEM_MESSAGE>\n?(.*?)\n?</SYSTEM_MESSAGE>", re.DOTALL)
+# Greedy on purpose: the one block spans first opening to last closing tag, so a task output
+# that contains a closing tag itself is kept whole.
+_SYSTEM_BLOCK = re.compile(r"<SYSTEM_MESSAGE>\n?(.*)\n?</SYSTEM_MESSAGE>", re.DOTALL)
 
 
 class ToolCall(NamedTuple):
@@ -104,14 +107,15 @@ def parse_line(raw: str | bytes) -> dict | None:
 
 
 def parse_timestamp(value: object) -> datetime | None:
-    """A UTC-aware ``datetime`` from the ``2026-12-18T06:09:03Z`` form (and ISO offsets), else ``None``."""
+    """A UTC-aware ``datetime`` from the ``2026-12-18T06:09:03Z`` form, or an ISO form with an offset
+    (converted to UTC, same instant); a naive value is taken as UTC; anything else is ``None``."""
     if not isinstance(value, str) or not value:
         return None
     try:
         parsed = datetime.fromisoformat(value.replace("Z", "+00:00"))
     except ValueError:
         return None
-    return parsed if parsed.tzinfo is not None else parsed.replace(tzinfo=timezone.utc)
+    return parsed.astimezone(timezone.utc) if parsed.tzinfo is not None else parsed.replace(tzinfo=timezone.utc)
 
 
 def line_timestamp(record: dict) -> datetime | None:
@@ -135,21 +139,35 @@ def truncated_output_uri(content: str) -> str | None:
 # ── user input ─────────────────────────────────────────────────────────────
 
 
+def _take_trailing_block(text: str, tag: str) -> tuple[str, str | None]:
+    """Remove a ``<tag>...</tag>`` block that ends ``text``; return the rest and the block's inner text."""
+    closing = f"</{tag}>"
+    if not text.endswith(closing):
+        return text, None
+    start = text.rfind(f"<{tag}>")
+    if start == -1:
+        return text, None
+    inner = text[start + len(tag) + 2 : -len(closing)]
+    return text[:start].rstrip(), inner.strip("\n")
+
+
 def split_user_input(content: str) -> UserInput:
     """Split a ``USER_INPUT`` into the request and the metadata ``agy`` wraps around it.
 
-    A content without a ``<USER_REQUEST>`` tag (a hand-written or future form) is
-    returned whole as the request.
+    ``agy`` writes ``<USER_REQUEST>`` first and appends ``<ADDITIONAL_METADATA>`` and
+    ``<USER_SETTINGS_CHANGE>`` after it, so the blocks are taken from the END: a request
+    that itself contains one of these tags is left intact. A content without the
+    ``<USER_REQUEST>`` wrapper (a hand-written or future form) is returned whole as the request.
     """
-    content = content or ""
-    request = _USER_REQUEST.search(content)
-    metadata = _ADDITIONAL_METADATA.search(content)
-    settings = _SETTINGS_CHANGE.search(content)
-    return UserInput(
-        request=request.group(1) if request else content.strip(),
-        metadata=metadata.group(1) if metadata else None,
-        settings_change=settings.group(1) if settings else None,
-    )
+    rest = (content or "").rstrip()
+    rest, settings_change = _take_trailing_block(rest, _SETTINGS_TAG)
+    rest, metadata = _take_trailing_block(rest, _METADATA_TAG)
+    rest, request = _take_trailing_block(rest, _REQUEST_TAG) if not rest.startswith(f"<{_REQUEST_TAG}>") else (rest, None)
+    if rest.startswith(f"<{_REQUEST_TAG}>") and rest.endswith(f"</{_REQUEST_TAG}>"):
+        request = rest[len(_REQUEST_TAG) + 2 : -(len(_REQUEST_TAG) + 3)].strip("\n")
+    elif request is None:
+        request = rest.strip()
+    return UserInput(request=request, metadata=metadata, settings_change=settings_change)
 
 
 # ── planner responses and tool calls ───────────────────────────────────────

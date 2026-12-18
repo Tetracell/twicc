@@ -48,6 +48,9 @@ class TestUriToPath:
             ("file:///", "/"),
             ("file://localhost/home/u", "/home/u"),
             ("file:///C:/Users/u/proj", "C:/Users/u/proj"),
+            ("file:///C:/", "C:/"),
+            ("file:///C:", "C:/"),
+            ("file://LOCALHOST/home/u/p", "/home/u/p"),
             ("file://server/share/x", None),
             ("https://example.com/x", None),
             ("not a uri", None),
@@ -147,6 +150,12 @@ class TestReader:
         with SummariesReader(db) as reader:
             with pytest.raises(sqlite3.Error):
                 reader._connection.execute("DELETE FROM conversation_summaries")
+
+    def test_a_relative_path_works_and_never_crashes(self, tmp_path, monkeypatch):
+        make_db(tmp_path / "s.db", {"c1": {"workspace_uris": '["file:///w"]'}})
+        monkeypatch.chdir(tmp_path)
+        with SummariesReader(Path("s.db")) as reader:
+            assert reader.get("c1").cwd == "/w"
 
     def test_close_is_idempotent(self, tmp_path):
         db = tmp_path / "s.db"

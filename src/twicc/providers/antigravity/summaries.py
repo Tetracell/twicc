@@ -58,11 +58,13 @@ def uri_to_path(uri: str) -> str | None:
     (the leading slash of a drive path is dropped); percent escapes are decoded.
     """
     parsed = urlparse(uri)
-    if parsed.scheme != "file" or parsed.netloc not in ("", "localhost"):
+    if parsed.scheme != "file" or parsed.netloc.lower() not in ("", "localhost"):
         return None
     path = unquote(parsed.path)
     if len(path) >= 3 and path[0] == "/" and path[2] == ":" and path[1].isalpha():
         path = path[1:]
+        if not path[2:].strip("/"):
+            return path[:2] + "/"  # a bare drive keeps its root: "C:/", never the drive-relative "C:"
     if len(path) > 1:
         path = path.rstrip("/") or "/"
     return path or None
@@ -109,7 +111,7 @@ class SummariesReader:
         try:
             # ``mode=ro`` never creates a file; the WAL is honoured, so rows written by a
             # live ``agy`` are visible. ``immutable=1`` would hide them, never use it.
-            self._connection = sqlite3.connect(f"{db_path.as_uri()}?mode=ro", uri=True, timeout=1.0)
+            self._connection = sqlite3.connect(f"{db_path.absolute().as_uri()}?mode=ro", uri=True, timeout=1.0)
             self._connection.execute("PRAGMA query_only = ON")
         except sqlite3.Error as exc:
             logger.debug("Antigravity summaries database unavailable (%s): %s", db_path, exc)

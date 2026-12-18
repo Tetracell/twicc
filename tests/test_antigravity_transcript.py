@@ -70,8 +70,10 @@ class TestTimestamps:
     def test_utc_z_form(self):
         assert tr.parse_timestamp("2026-12-18T06:09:03Z") == datetime(2026, 12, 18, 6, 9, 3, tzinfo=timezone.utc)
 
-    def test_offset_form_is_kept_aware(self):
-        assert tr.parse_timestamp("2026-12-18T06:09:03+02:00").utcoffset().total_seconds() == 7200
+    def test_offset_form_is_converted_to_utc_at_the_same_instant(self):
+        parsed = tr.parse_timestamp("2026-12-18T08:09:03+02:00")
+        assert parsed == datetime(2026, 12, 18, 6, 9, 3, tzinfo=timezone.utc)
+        assert parsed.utcoffset().total_seconds() == 0
 
     def test_naive_is_taken_as_utc(self):
         assert tr.parse_timestamp("2026-12-18T06:09:03").tzinfo is timezone.utc
@@ -92,6 +94,21 @@ class TestUserInput:
         assert "<" not in parsed.request
         assert parsed.metadata == "The current local time is: 2026-12-18T06:09:03Z."
         assert parsed.settings_change.startswith("The user changed setting `Model Selection`")
+
+    def test_a_request_containing_wrapper_tags_is_left_intact(self):
+        content = (
+            "<USER_REQUEST>\nCheck <USER_REQUEST>x</USER_REQUEST> and <ADDITIONAL_METADATA>y</ADDITIONAL_METADATA>\n</USER_REQUEST>\n"
+            "<ADDITIONAL_METADATA>\nreal metadata\n</ADDITIONAL_METADATA>\n"
+            "<USER_SETTINGS_CHANGE>\nreal change\n</USER_SETTINGS_CHANGE>"
+        )
+        parsed = tr.split_user_input(content)
+        assert parsed.request == "Check <USER_REQUEST>x</USER_REQUEST> and <ADDITIONAL_METADATA>y</ADDITIONAL_METADATA>"
+        assert (parsed.metadata, parsed.settings_change) == ("real metadata", "real change")
+
+    def test_request_alone_and_request_with_only_metadata(self):
+        assert tr.split_user_input("<USER_REQUEST>\nhi\n</USER_REQUEST>") == tr.UserInput("hi", None, None)
+        only_meta = "<USER_REQUEST>\nhi\n</USER_REQUEST>\n<ADDITIONAL_METADATA>\nm\n</ADDITIONAL_METADATA>"
+        assert tr.split_user_input(only_meta) == tr.UserInput("hi", "m", None)
 
     def test_untagged_content_is_the_request(self):
         assert tr.split_user_input("  hello  ") == tr.UserInput("hello", None, None)
@@ -151,7 +168,7 @@ class TestToolResults:
         }
         assert tr.is_error_result(record)
         assert tr.error_text(record) == "permission check failed for read_file: Permission denied"
-        assert tr.split_result(record["content"]).completed_at.utcoffset().total_seconds() == -5 * 3600
+        assert tr.split_result(record["content"]).completed_at == datetime(2026, 12, 18, 4, 27, 14, tzinfo=timezone.utc)
 
     def test_error_status_without_text_still_counts(self):
         assert tr.error_text({"status": "ERROR"}) == "Tool error"
@@ -198,6 +215,19 @@ class TestBackgroundTasks:
         assert done.task_id == tr.background_task_id(background[2]["content"])
         assert "SLOWDONE" in done.body and "Command exited with code 0." in done.body
         assert done.log_uri.endswith("/tasks/task-2.log")
+
+    def test_a_task_output_ending_like_a_log_line_is_not_the_log(self):
+        content = '<SYSTEM_MESSAGE>\nTask id "t1" finished with result:\nout\nLog: stdout\n</SYSTEM_MESSAGE>'
+        done = tr.background_task_result(content)
+        assert done.body == "out\nLog: stdout" and done.log_uri is None
+
+    def test_a_task_output_containing_a_closing_tag_is_kept_whole(self):
+        content = (
+            '<SYSTEM_MESSAGE>\nTask id "t1" finished with result:\nout</SYSTEM_MESSAGE>more\n'
+            "Log: file:///tmp/t1.log\n</SYSTEM_MESSAGE>"
+        )
+        done = tr.background_task_result(content)
+        assert done.body == "out</SYSTEM_MESSAGE>more" and done.log_uri == "file:///tmp/t1.log"
 
     def test_other_system_messages_are_not_task_results(self):
         assert tr.background_task_result("<SYSTEM_MESSAGE>\nsomething else\n</SYSTEM_MESSAGE>") is None
