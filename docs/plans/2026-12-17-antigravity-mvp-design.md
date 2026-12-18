@@ -47,10 +47,10 @@ Add Google Antigravity (`antigravity`) as a third first-class provider in TwiCC 
 
 ## 3. Observed Environment & Antigravity Facts
 
-### 3.1 Target Deployment Host (`twicc@192.168.50.114`)
+### 3.1 Target Deployment Host (a Linux container)
 
 Verified via SSH on 2026-12-17:
-- **OS:** Linux `6.17.13-2-pve x86_64 GNU/Linux` (Proxmox container)
+- **OS:** Linux `x86_64 GNU/Linux`, unprivileged container
 - **TwiCC:** installed via `uv tool install twicc` (`/home/twicc/.local/bin/twicc`, data dir `/home/twicc/.twicc`), currently running `twicc run`
 - **Providers currently present:** `claude` (`/home/twicc/.local/bin/claude`), `.claude/`, `.codex/`, `agy` (`1.6.0` at `/home/twicc/.local/bin/agy`, logged in)
 - **Verified `agy models` on container (Pro Trial tier):**
@@ -204,7 +204,7 @@ Reuse existing `Session` columns via `AGENT_SETTINGS_FIELDS_MAPPING` (zero `Sess
 
 ---
 
-## 5. Spike Verification Results (Completed 2026-12-17 on `twicc@192.168.50.114`)
+## 5. Spike Verification Results (Completed 2026-12-17 on the target Linux container)
 
 All three pre-implementation checks passed against `agy 1.6.0` on the target container:
 
