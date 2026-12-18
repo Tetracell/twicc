@@ -1,8 +1,9 @@
 # Antigravity (`agy`) fixtures
 
 Real transcripts captured from `agy` 1.6.0 on 2026-12-18, then sanitized (conversation ids replaced by
-fixed placeholders, home and project paths replaced by `/home/user` and `/work/proj*`). Each conversation
-folder mirrors `<antigravity_home>/brain/<id>/` so path handling can be tested as-is.
+fixed placeholders, home and project paths replaced by `/home/user` and `/work/proj*`). Each folder holds the
+two files `agy` writes under `brain/<id>/.system_generated/logs/`. They are stored flat because the repo's
+`.gitignore` ignores `logs/`: tests that need the real layout build it in a temporary directory.
 
 | Folder | What it covers |
 | :--- | :--- |
