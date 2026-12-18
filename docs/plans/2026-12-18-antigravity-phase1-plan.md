@@ -41,7 +41,7 @@ Each step is one commit, tests passing on the container before the next. Wiring 
 
 ## 4. Efficiency constraints (apply to every step)
 
-Per-line incremental work only; the full transcript is read lazily per line; one read-only SQLite connection per scan with indexed lookups and the result cached on the session; blocking filesystem and SQLite calls run in threads or the existing thread lanes, never on the event loop; DB writes stay outside long lock holds. Tests use the existing small fixtures.
+Per-line incremental work only; `transcript_full.jsonl` is never tailed (previews only) and a complete output is read on demand; one read-only SQLite connection per scan with indexed lookups and the result cached on the session; blocking filesystem and SQLite calls run in threads or the existing thread lanes, never on the event loop; DB writes stay outside long lock holds. Tests use the existing small fixtures.
 
 ## 5. Out of scope here
 
