@@ -1479,6 +1479,13 @@ class ProviderHelpersRegistry:
             Provider.CLAUDE_CODE: ClaudeCodeHelpers,
             Provider.CODEX: CodexHelpers,
         }
+        # Opt-in: not registered (so never enabled, never shown) until the user asks for it.
+        from twicc.providers.antigravity.gate import is_compiled_in
+
+        if is_compiled_in():
+            from twicc.providers.antigravity.helpers import AntigravityHelpers
+
+            self.PROVIDER_HELPERS[Provider.ANTIGRAVITY] = AntigravityHelpers
         self._helpers: dict[Provider, BaseProviderHelpers] = {
             key: cls() for key, cls in self.PROVIDER_HELPERS.items()
         }

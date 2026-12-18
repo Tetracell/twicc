@@ -1,0 +1,134 @@
+"""Antigravity provider helpers (read-only in phase 1).
+
+Everything the interface asks of a provider that is about *reading* a session is here.
+What belongs to *driving* ``agy`` (agent settings, questions, renaming, usage, quota) is
+empty or refused for now and lands with the live-execution phase.
+Design: ``docs/plans/2026-12-17-antigravity-mvp-design.md``.
+"""
+
+from __future__ import annotations
+
+from collections.abc import Iterable
+from typing import TYPE_CHECKING, ClassVar
+
+import orjson
+from django.conf import settings
+
+from twicc.core.content_storage.readers import effective_current, load_current
+from twicc.core.enums import Provider
+from twicc.providers.antigravity import transcript
+from twicc.providers.helpers import AttachmentPolicy, BaseProviderHelpers
+
+if TYPE_CHECKING:
+    from twicc.core.models import SessionItem
+
+# ``agy`` takes no attachment from TwiCC yet: nothing is delivered natively, every file is
+# handed over as a file. Revisit with the live-execution phase.
+ATTACHMENT_POLICY = AttachmentPolicy(
+    native_kinds=frozenset(),
+    pdf_native_max_bytes=None,
+    text_native_max_bytes=None,
+    max_native_items=0,
+    max_native_items_1m=0,
+    volume_budget=0,
+    volume_budget_third_party=0,
+    image_long_edge=2000,
+    per_image_base64_limit=None,
+    per_image_base64_limit_third_party=None,
+)
+
+
+class AntigravityHelpers(BaseProviderHelpers):
+    provider: ClassVar[Provider] = Provider.ANTIGRAVITY
+    LABEL: ClassVar[str] = "Antigravity"
+
+    def current_compute_version(self) -> int | None:
+        """Return :data:`settings.ANTIGRAVITY_COMPUTE_VERSION`; bump it when the pipeline learns a new mapping."""
+        return settings.ANTIGRAVITY_COMPUTE_VERSION
+
+    # ── classification ────────────────────────────────────────────────────
+
+    def is_command_message(self, content: str) -> bool:
+        """``agy`` has no local slash-command echo in its transcript."""
+        return False
+
+    def is_final_assistant_message(self, parsed: dict) -> bool | None:
+        """A planner line with text and no tool call closes the turn; one with tool calls does not."""
+        if parsed.get("type") != transcript.TYPE_PLANNER_RESPONSE:
+            return None
+        if transcript.tool_calls(parsed):
+            return False
+        return True if parsed.get("content") else None
+
+    # ── text ──────────────────────────────────────────────────────────────
+
+    def extract_indexable_text_from_parsed(self, parsed: dict) -> str:
+        """The user's own request, or the assistant's reply; nothing for tool, thinking or system lines."""
+        kind = parsed.get("type")
+        content = parsed.get("content")
+        if not isinstance(content, str):
+            return ""
+        if kind == transcript.TYPE_USER_INPUT:
+            return transcript.split_user_input(content).request
+        if kind == transcript.TYPE_PLANNER_RESPONSE:
+            return content
+        return ""
+
+    def extract_timeline_text_from_parsed(self, parsed: dict) -> str:
+        return self.extract_indexable_text_from_parsed(parsed)
+
+    # ── tool results ──────────────────────────────────────────────────────
+
+    def get_tool_results(self, items: Iterable[SessionItem], tool_use_id: str) -> list[dict]:
+        """One payload per linked result line.
+
+        ``items`` are already the lines linked to ``tool_use_id``: ``agy`` results carry no id of
+        their own (they pair by position), so the link is the only mapping there is.
+        """
+        results: list[dict] = []
+        for item in items:
+            try:
+                load_current([item])
+                parsed = orjson.loads(effective_current(item))
+            except orjson.JSONDecodeError:
+                continue
+            if parsed.get("type") != transcript.TYPE_GENERIC:
+                continue
+            body = transcript.split_result(parsed.get("content") or "").body
+            error = transcript.error_text(parsed)
+            payload = {"type": "tool_result", "tool_use_id": tool_use_id, "content": body, "is_error": error is not None}
+            if error is not None:
+                payload["error"] = error
+            if transcript.is_truncated(parsed):
+                payload["truncated_output_uri"] = transcript.truncated_output_uri(parsed.get("content") or "")
+            results.append(payload)
+        return results
+
+    # ── models ────────────────────────────────────────────────────────────
+
+    def serialize_model(self, model: str | None) -> dict | None:
+        """``{raw, family, version}``; the family is the model without its effort suffix, the version is unknown."""
+        if not model:
+            return None
+        base, _ = transcript.split_model(model)
+        return {"raw": model, "family": base, "version": None}
+
+    # ── driving agy (later phases) ────────────────────────────────────────
+
+    def get_agent_settings_choices(self) -> dict[str, list]:
+        return {}
+
+    def get_attachment_policy(self) -> AttachmentPolicy:
+        return ATTACHMENT_POLICY
+
+    def normalize_pending_request(self, pending, *, raw: bool = False) -> dict:
+        from twicc.providers.pending_question import out_of_scope_entry
+
+        return out_of_scope_entry(pending, raw=raw)
+
+    def build_question_response(self, pending, *, action: str, answers: dict):
+        raise NotImplementedError("Antigravity sessions cannot be answered from TwiCC yet")
+
+    async def rename_session(self, session_id: str, title: str) -> None:
+        """``agy`` keeps its own titles; a TwiCC title stays local."""
+        return None
