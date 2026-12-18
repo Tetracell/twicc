@@ -8,12 +8,12 @@
 
 Antigravity stores one directory per conversation with an append-only JSONL transcript. That is closest to Claude Code (one file per session, tailed from `last_offset`), not to Codex (rollout migration, async questions, source binding). Use `providers/claude_code/` as the structural template for `initial_sync`, `sessions_watcher` and `orchestrator`, and keep to the abstract surface only:
 
-| Base class | Abstract surface to implement (measured in the code) |
+| Base class | Abstract surface to implement (counted by parsing the base classes for `NotImplementedError`, not by grep) |
 | :--- | :--- |
-| `BaseProviderHelpers` | `is_command_message`, `extract_indexable_text_from_parsed`, `extract_timeline_text_from_parsed`, `get_tool_results`, `serialize_model`, `get_agent_settings_choices`, `get_attachment_policy`, `normalize_pending_request`, `build_question_response`, `rename_session` |
-| `BaseSessionCompute` | `compute_item_kind`, `extract_item_timestamp`, `is_tool_result_item`, `extract_tool_use_entries`, `extract_agent_info_from_tool_result`, `extract_task_tool_uses`, `extract_task_tool_use_prompts`, `extract_paths_from_tool_uses`, `detect_prefix_suffix`, `extract_user_message_text`, `is_session_start_marker`, `apply_provider_title_observations`, `extract_custom_title` |
-| `BaseSessionsWatcher` | `parse_session_file`, `get_compute`, plus `projects_dir` set in `__init__` from `provider_homes` |
-| `BaseOrchestrator` | `start`, `shutdown`, optionally `request_thread_stop` |
+| `BaseProviderHelpers` (11) | `is_command_message`, `normalize_pending_request`, `build_question_response`, `get_agent_settings_choices`, `get_attachment_policy`, `extract_indexable_text_from_parsed`, `extract_timeline_text_from_parsed`, `is_final_assistant_message`, `get_tool_results`, `serialize_model`, `rename_session` |
+| `BaseSessionCompute` (18) | `_transform_inline_provider`, `analyze_content`, `compute_item_kind`, `extract_item_timestamp`, `extract_runtime_fields`, `compute_item_cost_and_usage`, `is_tool_result_item`, `extract_tool_use_entries`, `extract_tool_result_info`, `extract_agent_info_from_tool_result`, `extract_task_tool_uses`, `extract_task_tool_use_prompts`, `extract_paths_from_tool_uses`, `compute_link_extra`, `detect_prefix_suffix`, `extract_user_message_text`, `is_session_start_marker`, `extract_custom_title` |
+| `BaseSessionsWatcher` (2) | `parse_session_file`, `get_compute`, plus `projects_dir` set in `__init__` from `provider_homes` |
+| `BaseOrchestrator` (2) | `start`, `shutdown`, optionally `request_thread_stop` |
 
 Methods tied to features deferred by the design (agents/subagents, task tools, questions, renaming) return empty/neutral values in Phase 1; each such stub says which phase fills it.
 
@@ -32,7 +32,8 @@ Each step is one commit, tests passing on the container before the next. Wiring 
 1. **Constants and paths:** `providers/antigravity/constants.py` (Django-free), `provider_homes.py` accessors (`antigravity_home`, `antigravity_brain_dir`, overlay entry, description), `ANTIGRAVITY_COMPUTE_VERSION` in `settings.py`. Tests: home resolution and `.env` override.
 2. **Transcript parsing:** pure functions that turn a transcript line into a typed record (user input with wrapper-tag stripping, planner response, generic result, system message), including the `truncated_fields` handling. Tests against `tests/fixtures/antigravity/`.
 3. **Project resolution:** `conversation_summaries.db` reader (read-only, indexed by `conversation_id`, tolerant of a missing row and of `SQLITE_BUSY`) and the `cwd` to project mapping with the projectless fallback and later re-resolution. Tests with the fixture schema.
-4. **Compute:** `compute.py` subclass mapping records to items, positional tool-result pairing (synthesized ids per `(step_index, call_idx)`), tokens, model split, cost. Tests: both fixtures end to end.
+4. **Compute:** `compute.py` subclass mapping records to items, tokens, model split, cost. Tests: both fixtures end to end.
+   - **Positional pairing mechanism.** Result lines carry no id, so `extract_tool_result_info` must assign one. Call ids are `"<planner step_index>:<call index>"`, emitted by `extract_tool_use_entries`. A result's id is derived from a small per-session cursor (the open planner step, its call count, how many results were consumed), updated by those same extraction hooks in line order. The batch path uses `remap_tool_result_id` with the in-memory `tool_use_map`; the live path uses `remap_tool_result_id_live`, which has no map, so the cursor is rebuilt from the DB (one indexed lookup of the latest planner line with calls) when the process has none for that session. Deterministic and restart-safe; a `RUNNING` placeholder takes its call's slot, and the later `SYSTEM_MESSAGE` pairs with nothing.
 5. **Helpers:** `helpers.py` (the surface in section 1, models read from data not hardcoded). Tests.
 6. **Watcher and initial sync:** `sessions_watcher.py` (`parse_session_file`, enumeration of `brain/*/.system_generated/logs/transcript.jsonl`, append-only guard) and `initial_sync.py`. Test: append lines to a temporary conversation and assert only new lines are processed.
 7. **Wiring:** `Provider.ANTIGRAVITY` (last in enum order), the four registries, opt-in default (risk 1), the `Provider` loops (risk 2), a read-only manager and WS handler. Tests: the existing suite plus loop-coverage tests.
