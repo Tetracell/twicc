@@ -11,6 +11,7 @@ import { useCodexStore } from './codex/store'
 import { AntigravityHelpers, antigravityHelpers } from './antigravity/helpers'
 import { AntigravityToolHelpers, antigravityToolHelpers } from './antigravity/toolHelpers'
 import { antigravityWsHandler, respondToPendingRequest as respondToAntigravityPendingRequest } from './antigravity/ws'
+import { useAntigravityStore } from './antigravity/store'
 
 const PROVIDER_HELPERS = {
     [ClaudeCodeHelpers.provider]: claudeCodeHelpers,
@@ -36,6 +37,7 @@ const PROVIDER_WS_HANDLERS = {
 const PROVIDER_STORE_FACTORIES = {
     [ClaudeCodeHelpers.provider]: useClaudeCodeStore,
     [CodexHelpers.provider]: useCodexStore,
+    [AntigravityHelpers.provider]: useAntigravityStore,
 }
 
 export function getProviderHelpers(provider) {

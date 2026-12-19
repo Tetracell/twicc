@@ -35,13 +35,23 @@ Start, send, resume, interrupt and approve, over `agy acp` (JSON-RPC 2.0, one JS
 
 ## Status
 
-Steps 1 to 4, 6 and 7 are done; step 5 (agent settings) is not. Choices made in step 4:
+All seven steps are done. Choices made in step 4:
 
 - A TwiCC-started session takes its project from the launch (`launches.py`), so it does not depend on the summaries row.
 - A message sent while a turn runs is refused: whether `agy` can be steered mid-turn is not known.
 - Attachments are refused for now.
 - Approval requests wait for the user; the approval timeout setting does not apply to them, as in the other providers' asking modes.
 - Step 6 came before step 5: sending, interrupting and approving work without any setting, on the defaults of `agy`.
+
+Step 5, agent settings (`agy` 1.6.1):
+
+- The models are a fixed list in `providers/antigravity/constants.py`, as for the other providers, not read from `session/new`: the pickers need it before any session exists. A new `agy` model needs an edit there.
+- Defaults are those `agy` starts with: Gemini Helium, high, `default` mode. Untrusted projects allow `default` and `plan`.
+- Settings are set before each prompt, only those that differ. `session/load` does not restore them (checked on the real `agy`).
+- A rejected setting fails the session without sending the message.
+- Checked on the real `agy` through `twicc create-session`: the new session keeps model, level and mode, and the reply ran on them.
+
+`agy usage --json` reports the weekly and five-hour quota without running a turn: a source for usage quotas, not implemented.
 
 ## End to end (step 7, `agy` 1.6.0, throwaway instance)
 

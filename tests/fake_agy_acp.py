@@ -16,16 +16,38 @@ def receive():
     return json.loads(line)
 
 
+CONFIG = {"model": "gemini-helium", "thought_level": "high", "mode": "default"}
+# Every value set, in order: the test reads it back with the prompt "config".
+CHANGES = []
+
+
+def config_options():
+    return [{"id": key, "currentValue": value} for key, value in CONFIG.items()]
+
+
 while True:
     message = receive()
     method, request_id = message.get("method"), message.get("id")
     if method == "session/new":
-        send({"id": request_id, "result": {"sessionId": "conversation-1"}})
-    elif method in ("initialize", "session/load"):
+        send({"id": request_id, "result": {"sessionId": "conversation-1", "configOptions": config_options()}})
+    elif method == "initialize":
         send({"id": request_id, "result": {}})
+    elif method == "session/load":
+        send({"id": request_id, "result": {"configOptions": config_options()}})
+    elif method == "session/set_config_option":
+        params = message["params"]
+        if params["value"] == "unknown":
+            send({"id": request_id, "error": {"code": -32602, "message": "Unknown model ID: unknown"}})
+            continue
+        CONFIG[params["configId"]] = params["value"]
+        CHANGES.append([params["configId"], params["value"]])
+        send({"id": request_id, "result": {"configOptions": config_options()}})
     elif method == "session/prompt":
         text = message["params"]["prompt"][0]["text"]
         stop_reason = "end_turn"
+        if text == "config":
+            send({"id": request_id, "error": {"code": 1, "message": json.dumps(CHANGES)}})
+            continue
         if text == "die":
             sys.exit(1)
         if text == "wait":

@@ -1,6 +1,7 @@
 """The Antigravity agent over a fake ``agy acp`` process: turns, approvals, interrupt and stop."""
 
 import asyncio
+import json
 import os
 import sys
 from pathlib import Path
@@ -34,10 +35,10 @@ async def until(condition):
             await asyncio.sleep(0.01)
 
 
-async def start(text, tmp_path):
+async def start(text, tmp_path, settings=AgentSettings()):
     connection = AcpConnection()
     session_id = await connection.open(str(tmp_path))
-    agent = AntigravityAgent(session_id, "project", str(tmp_path), None, connection=connection)
+    agent = AntigravityAgent(session_id, "project", str(tmp_path), settings, connection=connection)
     states = []
 
     async def on_state_change(changed):
@@ -88,6 +89,29 @@ async def test_soft_interrupt_ends_the_turn_and_keeps_the_session(tmp_path):
     assert await agent.send("again")
     await until(lambda: agent.state == AgentState.USER_TURN)
     await agent.interrupt_or_kill("manual")
+
+
+@pytest.mark.asyncio
+async def test_settings_are_set_before_the_prompt_and_only_when_they_change(tmp_path):
+    chosen = AgentSettings(selected_model="gemini-4-hydrogen", effort="high", permission_mode="plan")
+    agent, _ = await start("hello", tmp_path, chosen)
+    await until(lambda: agent.state == AgentState.USER_TURN)
+    agent.agent_settings = chosen._replace(effort="low")
+    # The fake reports the values it was given as the turn's error.
+    assert await agent.send("config")
+    await until(lambda: agent.state == AgentState.DEAD)
+    # "high" is what the session already had: it is not sent.
+    changes = [["model", "gemini-4-hydrogen"], ["mode", "plan"], ["thought_level", "low"]]
+    assert agent.error_ui_message["params"]["detail"] == json.dumps(changes)
+
+
+@pytest.mark.asyncio
+async def test_a_rejected_setting_keeps_the_message_back(tmp_path):
+    agent, states = await start("hello", tmp_path, AgentSettings(selected_model="unknown"))
+    assert agent.state == AgentState.DEAD
+    assert not agent.handoff_attempted
+    assert "Unknown model ID" in agent.error
+    assert AgentState.ASSISTANT_TURN not in states
 
 
 @pytest.mark.asyncio

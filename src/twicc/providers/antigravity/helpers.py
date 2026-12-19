@@ -1,8 +1,7 @@
 """Antigravity provider helpers (read-only in phase 1).
 
-Everything the interface asks of a provider that is about *reading* a session is here.
-What belongs to *driving* ``agy`` (agent settings, questions, renaming, usage, quota) is
-empty or refused for now and lands with the live-execution phase.
+Reading a session and the agent settings of ``agy`` are here. Questions, renaming, usage
+and quota are empty or refused for now.
 Design: ``docs/plans/2026-12-17-antigravity-mvp-design.md``.
 """
 
@@ -16,8 +15,8 @@ from django.conf import settings
 
 from twicc.core.content_storage.readers import effective_current, load_current
 from twicc.core.enums import Provider
-from twicc.providers.antigravity import transcript
-from twicc.providers.helpers import AttachmentPolicy, BaseProviderHelpers
+from twicc.providers.antigravity import constants, transcript
+from twicc.providers.helpers import AgentSettingCategory, AttachmentPolicy, BaseProviderHelpers, ModelVersion
 
 if TYPE_CHECKING:
     from twicc.core.models import SessionItem
@@ -41,6 +40,14 @@ ATTACHMENT_POLICY = AttachmentPolicy(
 class AntigravityHelpers(BaseProviderHelpers):
     provider: ClassVar[Provider] = Provider.ANTIGRAVITY
     LABEL: ClassVar[str] = "Antigravity"
+    MODEL_VERSIONS: ClassVar[list[ModelVersion]] = constants.MODEL_VERSIONS
+    SYNCED_SETTINGS_DEFAULTS: ClassVar[dict] = constants.SYNCED_SETTINGS_DEFAULTS
+    AGENT_SETTINGS_CATEGORIES: ClassVar[dict[AgentSettingCategory, list[str]]] = constants.AGENT_SETTINGS_CATEGORIES
+    AGENT_SETTINGS_FIELDS_MAPPING: ClassVar[dict[str, str]] = constants.AGENT_SETTINGS_FIELDS_MAPPING
+    AGENT_SETTINGS_DESCRIPTIONS: ClassVar[dict[str, dict]] = constants.AGENT_SETTINGS_DESCRIPTIONS
+    AGENT_SETTINGS_ALIASES: ClassVar[dict[str, dict[str, str]]] = constants.AGENT_SETTINGS_ALIASES
+    UNTRUSTED_PERMISSION_MODES: ClassVar[frozenset[str]] = constants.UNTRUSTED_PERMISSION_MODES
+    UNTRUSTED_PERMISSION_MODE_SYNCED_KEY: ClassVar[str | None] = constants.UNTRUSTED_PERMISSION_MODE_SYNCED_KEY
 
     # What ``agy`` sets in the processes of its own sessions. Narrow on purpose: any other
     # ``ANTIGRAVITY_*`` variable is the user's configuration.
@@ -129,10 +136,14 @@ class AntigravityHelpers(BaseProviderHelpers):
         base, _ = transcript.split_model(model)
         return {"raw": model, "family": base, "version": None}
 
-    # ── driving agy (later phases) ────────────────────────────────────────
+    def selected_model_value(self, mv: ModelVersion) -> str:
+        """The value ``agy`` takes."""
+        return mv.full_name
 
     def get_agent_settings_choices(self) -> dict[str, list]:
-        return {}
+        return constants.AGENT_SETTINGS_CHOICES
+
+    # ── driving agy (later phases) ────────────────────────────────────────
 
     def get_attachment_policy(self) -> AttachmentPolicy:
         return ATTACHMENT_POLICY

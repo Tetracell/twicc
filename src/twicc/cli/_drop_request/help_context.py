@@ -13,13 +13,19 @@ succeeds.
 
 from __future__ import annotations
 
+import os
 from datetime import date
 from typing import NamedTuple
 
 import orjson
 
 from twicc.core.enums import Provider
-from twicc.paths import get_data_dir
+from twicc.paths import ensure_env_loaded, get_data_dir
+from twicc.providers.antigravity.constants import (
+    AGENT_SETTINGS_FIELDS_MAPPING as _AG_FIELD_MAP,
+    MODEL_VERSIONS as _AG_MODEL_VERSIONS,
+    SYNCED_SETTINGS_DEFAULTS as _AG_BUILTIN_DEFAULTS,
+)
 from twicc.providers.claude_code.constants import (
     AGENT_SETTINGS_FIELDS_MAPPING as _CC_FIELD_MAP,
     MODEL_VERSIONS as _CC_MODEL_VERSIONS,
@@ -37,7 +43,14 @@ from twicc.providers.codex.constants import (
 _PER_PROVIDER: dict[str, tuple[dict[str, str], dict, list]] = {
     Provider.CLAUDE_CODE.value: (_CC_FIELD_MAP, _CC_BUILTIN_DEFAULTS, _CC_MODEL_VERSIONS),
     Provider.CODEX.value: (_CX_FIELD_MAP, _CX_BUILTIN_DEFAULTS, _CX_MODEL_VERSIONS),
+    Provider.ANTIGRAVITY.value: (_AG_FIELD_MAP, _AG_BUILTIN_DEFAULTS, _AG_MODEL_VERSIONS),
 }
+
+
+def _antigravity_opted_in() -> bool:
+    """``settings.ANTIGRAVITY_ENABLED`` without loading Django."""
+    ensure_env_loaded()
+    return os.environ.get("TWICC_ENABLE_ANTIGRAVITY", "").strip().lower() in ("1", "true", "yes")
 
 
 class ModelAlias(NamedTuple):
@@ -111,6 +124,8 @@ def load_help_context() -> HelpContext:
         # the CLI has an entry in ``_PER_PROVIDER``; one that is read-only (or not yet
         # wired) has none and must not be advertised in ``--help``.
         if p.value in disabled or p.value not in _PER_PROVIDER:
+            continue
+        if p is Provider.ANTIGRAVITY and not _antigravity_opted_in():
             continue
         providers.append(p.value)
         try:

@@ -92,6 +92,15 @@ class AntigravityAgent(BaseAgent):
 
     async def _begin_turn(self, text: str) -> None:
         self.last_activity = time.time()
+        try:
+            await self._connection.apply_settings(self.session_id, self.agent_settings)
+        except AcpClosed:
+            await self._fail_process_exited()
+            return
+        except (AcpError, TimeoutError) as error:
+            # Never send the message under other settings than the chosen ones.
+            await self._fail_turn(getattr(error, "message", None) or "no answer to a settings change")
+            return
         self.handoff_attempted = True
         # Written before the state says "working": an interrupt can then only follow the prompt.
         try:
@@ -113,11 +122,7 @@ class AntigravityAgent(BaseAgent):
         except AcpClosed:
             await self._fail_process_exited()
         except AcpError as error:
-            params = {"detail": error.message}
-            await self._fail(
-                ui_message_text(f"Antigravity failed: {error.message}", "backend.antigravity.turnFailed", params),
-                ui_message("backend.antigravity.turnFailed", params),
-            )
+            await self._fail_turn(error.message)
         else:
             # Every stop reason (end of turn, cancelled, refusal, limit) gives the turn back.
             self.last_activity = time.time()
@@ -129,6 +134,11 @@ class AntigravityAgent(BaseAgent):
         await self._connection.process.wait()
         if self.state == AgentState.USER_TURN:
             await self._fail_process_exited()
+
+    async def _fail_turn(self, detail: str) -> None:
+        params = {"detail": detail}
+        await self._fail(ui_message_text(f"Antigravity failed: {detail}", "backend.antigravity.turnFailed", params),
+                         ui_message("backend.antigravity.turnFailed", params))
 
     async def _fail_process_exited(self) -> None:
         await self._fail(ui_message_text("The Antigravity process stopped.", "backend.antigravity.processExited"),

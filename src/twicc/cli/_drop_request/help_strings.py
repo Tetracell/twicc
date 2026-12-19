@@ -29,6 +29,7 @@ from twicc.core.services.attachments.inline import (
 _PROVIDER_LABELS = {
     "claude_code": "Claude Code",
     "codex": "Codex",
+    "antigravity": "Antigravity",
 }
 
 
