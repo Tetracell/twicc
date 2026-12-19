@@ -502,6 +502,17 @@ class BaseProviderHelpers:
         """
         return None
 
+    def session_data_paths(self, session_id: str, file_path: str) -> list[Path]:
+        """Every file and folder holding one session's conversation, for its deletion.
+
+        A provider must list its transcript: a session whose transcript survives is imported
+        again by the next sync.
+        """
+        raise NotImplementedError
+
+    def forget_session_data(self, session_id: str) -> None:
+        """Drop a deleted session from the provider's own indexes (not files)."""
+
     def session_has_plan(self, session: Session) -> bool:
         """Whether the session's plan file currently exists.
 

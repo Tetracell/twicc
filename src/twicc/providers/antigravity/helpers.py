@@ -8,6 +8,7 @@ Design: ``docs/plans/2026-12-17-antigravity-mvp-design.md``.
 from __future__ import annotations
 
 from collections.abc import Iterable
+from pathlib import Path
 from typing import TYPE_CHECKING, ClassVar
 
 import orjson
@@ -15,7 +16,9 @@ from django.conf import settings
 
 from twicc.core.content_storage.readers import effective_current, load_current
 from twicc.core.enums import Provider
+from twicc.provider_homes import antigravity_home, antigravity_summaries_db_path
 from twicc.providers.antigravity import constants, transcript
+from twicc.providers.antigravity.summaries import forget_conversation
 from twicc.providers.helpers import AgentSettingCategory, AttachmentPolicy, BaseProviderHelpers, ModelVersion
 
 if TYPE_CHECKING:
@@ -43,6 +46,19 @@ class AntigravityHelpers(BaseProviderHelpers):
     USAGE_SYNC_INTERVAL: ClassVar[int | None] = 5 * 60
     # No price table: quotas are shown without cost figures.
     USAGE_HAS_COSTS: ClassVar[bool] = False
+
+    def session_data_paths(self, session_id: str, file_path: str) -> list[Path]:
+        home = antigravity_home().path
+        database = home / "conversations" / f"{session_id}.db"
+        return [
+            home / "brain" / session_id,
+            database, database.with_name(database.name + "-wal"), database.with_name(database.name + "-shm"),
+            home / "annotations" / f"{session_id}.pbtxt",
+            home / "presence" / f"{session_id}.lock",
+        ]
+
+    def forget_session_data(self, session_id: str) -> None:
+        forget_conversation(antigravity_summaries_db_path(), session_id)
     MODEL_VERSIONS: ClassVar[list[ModelVersion]] = constants.MODEL_VERSIONS
     SYNCED_SETTINGS_DEFAULTS: ClassVar[dict] = constants.SYNCED_SETTINGS_DEFAULTS
     AGENT_SETTINGS_CATEGORIES: ClassVar[dict[AgentSettingCategory, list[str]]] = constants.AGENT_SETTINGS_CATEGORIES

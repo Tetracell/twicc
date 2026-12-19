@@ -21,6 +21,7 @@ from __future__ import annotations
 
 import logging
 import sqlite3
+from contextlib import closing
 from collections.abc import Iterable
 from pathlib import Path
 from typing import NamedTuple
@@ -105,6 +106,25 @@ def read_summary(conversation_id: str) -> Summary | None:
 
     with SummariesReader(antigravity_summaries_db_path()) as reader:
         return reader.get(conversation_id)
+
+
+def forget_conversation(db_path: Path, conversation_id: str) -> None:
+    """Remove a deleted conversation from ``agy``'s list of conversations.
+
+    ``agy`` owns this database: a missing file or table (another ``agy`` version) is not an error,
+    and a row left behind only shows as an empty entry in ``agy``'s own list.
+    """
+    if not db_path.is_file():
+        return
+    try:
+        with closing(sqlite3.connect(db_path, timeout=5)) as connection:
+            tables = {name for (name,) in connection.execute("SELECT name FROM sqlite_master WHERE type='table'")}
+            with connection:
+                for table in ("conversation_summaries", "conversation_parents", "conversations_fts"):
+                    if table in tables:
+                        connection.execute(f"DELETE FROM {table} WHERE conversation_id = ?", (conversation_id,))
+    except sqlite3.Error:
+        logger.warning("Cannot remove conversation %s from %s", conversation_id, db_path, exc_info=True)
 
 
 class SummariesReader:

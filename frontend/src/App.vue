@@ -39,6 +39,7 @@ import HelpDialog from './components/help/HelpDialog.vue'
 import GlobalMediaPreview from './components/media/GlobalMediaPreview.vue'
 import ProjectTrustDialog from './components/project/ProjectTrustDialog.vue'
 import ProjectEditDialog from './components/project/ProjectEditDialog.vue'
+import DeleteSessionsDialog from './components/app/DeleteSessionsDialog.vue'
 import ProjectlessSessionTrustDialog from './components/project/ProjectlessSessionTrustDialog.vue'
 import WorktreeDialog from './components/project/WorktreeDialog.vue'
 import ShareManagerDialog from './components/share/ShareManagerDialog.vue'
@@ -794,6 +795,13 @@ function openSessionTrustDialog(e) {
     if (sessionId) sessionTrustDialogRef.value?.open(sessionId)
 }
 
+// Permanent deletion of sessions (session menu and multi-selection actions).
+const deleteSessionsDialogRef = ref(null)
+function openDeleteSessionsDialog(e) {
+    const sessionIds = e.detail?.sessionIds
+    if (sessionIds?.length) deleteSessionsDialogRef.value?.open(sessionIds)
+}
+
 // Edit any project (current project, one picked from a palette list, or the
 // project of any session in the sidebar list).
 async function openEditProjectDialog(e) {
@@ -841,6 +849,7 @@ onMounted(() => {
     registerTrustDialog(trustDialogRef.value)
     window.addEventListener('twicc:open-edit-project-dialog', openEditProjectDialog)
     window.addEventListener('twicc:open-session-trust-dialog', openSessionTrustDialog)
+    window.addEventListener('twicc:open-delete-sessions-dialog', openDeleteSessionsDialog)
     window.addEventListener('twicc:open-session-move-dialog', openSessionMove)
     window.addEventListener('twicc:session-move-result', receiveSessionMove)
     window.addEventListener('twicc:ws-first-open', sessionMove.reconnect)
@@ -862,6 +871,7 @@ onBeforeUnmount(() => {
     window.removeEventListener('blur', handleWindowBlur)
     window.removeEventListener('twicc:open-edit-project-dialog', openEditProjectDialog)
     window.removeEventListener('twicc:open-session-trust-dialog', openSessionTrustDialog)
+    window.removeEventListener('twicc:open-delete-sessions-dialog', openDeleteSessionsDialog)
     window.removeEventListener('twicc:open-session-move-dialog', openSessionMove)
     window.removeEventListener('twicc:session-move-result', receiveSessionMove)
     window.removeEventListener('twicc:ws-first-open', sessionMove.reconnect)
@@ -983,6 +993,7 @@ const toastTheme = computed(() => {
     <ProjectEditDialog ref="globalProjectEditRef" :project="globalEditingProject" />
     <!-- Trust of a projectless session (session menu). -->
     <ProjectlessSessionTrustDialog ref="sessionTrustDialogRef" />
+    <DeleteSessionsDialog ref="deleteSessionsDialogRef" />
     <SessionMoveDialog v-if="sessionMove.state.session" :move="sessionMove" />
     <WorktreeDialog ref="worktreeDialogRef" @resolved="handleWorktreeResolved" />
     <!-- Shared-links manager (command palette: "Manage shared links"). -->

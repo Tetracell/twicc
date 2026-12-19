@@ -112,6 +112,10 @@ const unarchiveTargets = computed(() =>
 const stopTargets = computed(() =>
     selectedSessions.value.filter(s => isStoppable(store.getProcessState(s.id)))
 )
+// The server takes 500 at most, the size of a session list page.
+const deleteTargets = computed(() =>
+    selectedSessions.value.filter(s => !s.draft).slice(0, 500)
+)
 const draftTargets = computed(() =>
     selectedSessions.value.filter(s => s.draft)
 )
@@ -256,6 +260,10 @@ function handleActionSelect(event) {
         }
     } else if (action === 'stop') {
         requestStop()
+    } else if (action === 'delete') {
+        window.dispatchEvent(new CustomEvent('twicc:open-delete-sessions-dialog', {
+            detail: { sessionIds: deleteTargets.value.map(s => s.id) },
+        }))
     } else if (action === 'delete-drafts') {
         confirmState.value = {
             mode: 'delete-drafts',
@@ -338,6 +346,11 @@ function handleActionSelect(event) {
                     <wa-icon slot="icon" name="ban"></wa-icon>
                     {{ $t('session.selection.stopProcesses', stopTargets.length) }}
                     <span slot="details" class="affected-count">{{ n(stopTargets.length) }}</span>
+                </wa-dropdown-item>
+                <wa-dropdown-item :disabled="deleteTargets.length === 0" value="delete" variant="danger">
+                    <wa-icon slot="icon" name="trash"></wa-icon>
+                    {{ $t('session.actions.delete', deleteTargets.length) }}
+                    <span slot="details" class="affected-count">{{ n(deleteTargets.length) }}</span>
                 </wa-dropdown-item>
                 <wa-dropdown-item :disabled="draftTargets.length === 0" value="delete-drafts" variant="danger">
                     <wa-icon slot="icon" name="trash"></wa-icon>

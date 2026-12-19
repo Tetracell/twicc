@@ -10,6 +10,7 @@ from __future__ import annotations
 import logging
 from collections.abc import Iterable
 from decimal import Decimal
+from pathlib import Path
 from typing import TYPE_CHECKING, Any, ClassVar
 
 import orjson
@@ -19,6 +20,7 @@ from twicc.core.content_storage.readers import effective_current, load_current
 from twicc.core.enums import Provider
 from twicc.core.ui_messages import ui_message_text
 from twicc.pricing import FamilyPrices
+from twicc.provider_homes import codex_home, codex_sessions_dir
 from twicc.providers.message_text import clean_message_text
 from twicc.providers.helpers import (
     AgentSettingCategory,
@@ -379,6 +381,14 @@ class CodexHelpers(BaseProviderHelpers):
         "CODEX_ESCALATE",
         "CODEX_NETWORK_",
     )
+
+    def session_data_paths(self, session_id: str, file_path: str) -> list[Path]:
+        # The rollout in both representations, plus any archived copy. Codex's own SQLite index
+        # is left alone: it is Codex's to reconcile.
+        source = codex_sessions_dir() / file_path
+        plain = source.with_suffix("") if source.suffix == ".zst" else source
+        archived = codex_home().path / "archived_sessions"
+        return [plain, plain.with_name(plain.name + ".zst"), *archived.glob(f"rollout-*-{session_id}.jsonl*")]
 
     def purge_env_vars(self, env: dict) -> None:
         """Strip Codex sandbox/exec env vars from ``env`` in place.

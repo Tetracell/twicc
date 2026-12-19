@@ -7688,6 +7688,30 @@ export const useDataStore = defineStore('data', {
         },
 
         /**
+         * Permanently delete sessions and their files on the server.
+         * @param {string[]} ids - At most 500 session IDs
+         * @returns {Promise<{deleted: string[], refused: {id: string, reason: string}[]}>}
+         * @throws {Error} If the request fails
+         */
+        async deleteSessions(ids) {
+            const res = await apiFetch('/api/sessions/delete/', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ ids }),
+            })
+            if (!res.ok) {
+                const err = await res.json().catch(() => ({}))
+                throw remoteUiError(err, err.error || `HTTP ${res.status}`)
+            }
+            const result = await res.json()
+            // The broadcast says the same; a socket that is down must not leave deleted rows.
+            for (const id of result.deleted) {
+                if (this.getSession(id)) this.removeSession(id)
+            }
+            return result
+        },
+
+        /**
          * Set the pin mode of a session.
          * @param {string} projectId - The project ID
          * @param {string} sessionId - The session ID

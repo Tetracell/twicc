@@ -781,6 +781,10 @@ function handleMenuSelect(event) {
         if (canInterrupt.value) interruptSession(session.id)
     } else if (action === 'stop') {
         if (!stoppingProcess.value) stopSessionProcess(session.id)
+    } else if (action === 'delete') {
+        window.dispatchEvent(new CustomEvent('twicc:open-delete-sessions-dialog', {
+            detail: { sessionIds: [session.id] },
+        }))
     } else if (action === 'delete-draft') {
         // If viewing this draft, deselect it first (navigate to project home)
         if (props.active) {
@@ -1164,6 +1168,13 @@ function handleMenuSelect(event) {
                 <wa-icon slot="icon" name="folder-tree"></wa-icon>
                 {{ $t('session.move.action') }}
             </wa-dropdown-item>
+            <template v-if="!session.draft">
+                <wa-divider></wa-divider>
+                <wa-dropdown-item value="delete" variant="danger">
+                    <wa-icon slot="icon" name="trash"></wa-icon>
+                    {{ $t('session.actions.delete', 1) }}
+                </wa-dropdown-item>
+            </template>
         </LazyRowMenu>
     </div>
 </template>
