@@ -409,6 +409,8 @@ class BaseProviderHelpers:
     # the declarative source of truth read by the loop and by tools that
     # iterate the registry (e.g. the ``twicc usage`` CLI).
     USAGE_SYNC_INTERVAL: ClassVar[int | None] = None
+    # ``False`` when TwiCC has no price for the provider: its quota periods carry no cost.
+    USAGE_HAS_COSTS: ClassVar[bool] = True
 
     # Upstream status page polled by the shared ``providers/statuspage_task``
     # loop (one loop per provider that declares one). ``None`` → no loop.

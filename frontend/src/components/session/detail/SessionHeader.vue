@@ -197,7 +197,7 @@ const contextMax = computed(() => store.getEffectiveContextMax(props.sessionId))
 
 const contextUsagePercentage = computed(() => {
     const usage = session.value?.context_usage
-    if (usage == null) return null
+    if (usage == null || !contextMax.value) return null
     return Math.round((usage / contextMax.value) * 100)
 })
 

@@ -563,6 +563,7 @@ const editorWordWrap = computed(() => store.isEditorWordWrap)
 const usageProviders = computed(() =>
     getRegisteredProviders().filter(
         p => enabledProviders.value.has(p) && getProviderHelpers(p)?.tracksUsage()
+            && getProviderHelpers(p).supportsUsageFiles()
     )
 )
 

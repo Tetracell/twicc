@@ -32,9 +32,14 @@ def resolve_agy_binary() -> Path:
     raise FileNotFoundError("agy was not found on PATH nor in ~/.local/bin")
 
 
-def build_acp_command() -> AcpCommand:
-    """The command that starts one ``agy acp`` process on the configured Antigravity home."""
+def agy_environment() -> dict[str, str]:
+    """The complete environment of an ``agy`` process launched by TwiCC."""
     env = dict(os.environ)
     strip_django_settings_env(env)
     env.update(provider_env_overlay())
-    return AcpCommand([str(resolve_agy_binary()), "acp", *antigravity_launch_args()], env)
+    return env
+
+
+def build_acp_command() -> AcpCommand:
+    """The command that starts one ``agy acp`` process on the configured Antigravity home."""
+    return AcpCommand([str(resolve_agy_binary()), "acp", *antigravity_launch_args()], agy_environment())

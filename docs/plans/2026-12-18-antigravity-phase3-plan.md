@@ -51,7 +51,11 @@ Step 5, agent settings (`agy` 1.6.1):
 - A rejected setting fails the session without sending the message.
 - Checked on the real `agy` through `twicc create-session`: the new session keeps model, level and mode, and the reply ran on them.
 
-`agy usage --json` reports the weekly and five-hour quota without running a turn: a source for usage quotas, not implemented.
+## Usage quotas and context window (`agy` 1.6.1)
+
+- `agy usage --json` reports the weekly and five-hour quota without running a turn. TwiCC reads it every five minutes while someone may need it, and on "Refresh now". No cost figures.
+- `agy usage` takes no `--gemini-dir`: with a relocated home, no quota is fetched.
+- Both models have a 1,048,576-token window (ACP `usage_update.size`), a constant in `constants.py`. Context usage is input, cache read and output tokens of the last planner line, which matches `usage_update.used`.
 
 ## End to end (step 7, `agy` 1.6.0, throwaway instance)
 

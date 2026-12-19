@@ -106,6 +106,11 @@ def compute_period_costs(snapshot: UsageSnapshot) -> dict:
         - capped (bool): True if estimated_period was capped due to quota exhaustion
         - cutoff_at (str|None): ISO datetime when quota will be exhausted, or None
     """
+    from twicc.providers.helpers import get_provider_helpers
+
+    if not get_provider_helpers(Provider(snapshot.provider)).USAGE_HAS_COSTS:
+        return {}
+
     now = datetime.now(UTC)
     result: dict = {}
 

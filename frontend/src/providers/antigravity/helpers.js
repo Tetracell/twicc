@@ -2,7 +2,7 @@ import { i18n } from '../../i18n/index.js'
 import { BaseProviderHelpers } from '../baseHelpers'
 import { PROVIDER, SYNTHETIC_ITEM } from '../../constants'
 import { userRequestText } from './canonical'
-import { EFFORT, PERMISSION_MODE, UNTRUSTED_PERMISSION_MODES } from './constants'
+import { CONTEXT_WINDOW, EFFORT, PERMISSION_MODE, UNTRUSTED_PERMISSION_MODES } from './constants'
 import { useAntigravityStore } from './store'
 
 // Agent-setting wire name → store getter/setter of its persisted default.
@@ -83,6 +83,36 @@ export class AntigravityHelpers extends BaseProviderHelpers {
 
     canStopSubagent() {
         return false
+    }
+
+    tracksUsage() {
+        return true
+    }
+
+    // ``agy`` is asked for its quotas each time: nothing to read from or dump to a file.
+    supportsUsageFiles() {
+        return false
+    }
+
+    // No price table: no cost beside the quotas.
+    hasUsageCosts() {
+        return false
+    }
+
+    supportsUsageRefresh() {
+        return true
+    }
+
+    async requestUsageRefresh() {
+        // Lazy import: the ws module imports the WebSocket composable.
+        const { sendCheckUsage } = await import('./ws')
+        sendCheckUsage()
+    }
+
+    // The window is a fact of the session, not a setting: it has a label but no choices.
+    getChoiceLabel(field, value) {
+        if (field === 'context_max' && value === CONTEXT_WINDOW) return '1M'
+        return super.getChoiceLabel(field, value)
     }
 
     getAgentSettingsCategories() {

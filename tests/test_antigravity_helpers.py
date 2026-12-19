@@ -40,7 +40,7 @@ class TestRegistration:
 
     def test_compute_version_is_the_setting(self, helpers):
         # A property, like the other providers': the compute reads it without calling it.
-        assert helpers.current_compute_version == 1
+        assert helpers.current_compute_version == 2
 
 
 class TestText:

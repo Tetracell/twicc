@@ -6,6 +6,8 @@ import logging
 from collections.abc import AsyncIterator
 
 from twicc.core.enums import Provider
+from twicc.providers.antigravity.usage import fetch_and_save_usage
+from twicc.usage_task import broadcast_usage_updated, get_usage_message_for_connection
 
 logger = logging.getLogger(__name__)
 
@@ -18,11 +20,14 @@ class AntigravityWSHandler:
         self.consumer = consumer
 
     async def get_connect_messages(self) -> AsyncIterator[dict]:
-        """Nothing to send to a new client: no auth or usage state."""
-        return
-        yield  # pragma: no cover - makes this an async generator
+        """The latest usage snapshot (wire type: ``usage_updated``)."""
+        yield await get_usage_message_for_connection(Provider.ANTIGRAVITY)
 
     async def dispatch(self, action: str, content: dict) -> bool:
+        if action == "check_usage":
+            snapshot = await fetch_and_save_usage()
+            await broadcast_usage_updated(Provider.ANTIGRAVITY, snapshot is not None, reason="manual")
+            return True
         if action != "pending_request_response":
             return False
         session_id = content.get("session_id")

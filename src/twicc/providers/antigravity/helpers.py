@@ -1,7 +1,7 @@
 """Antigravity provider helpers (read-only in phase 1).
 
-Reading a session and the agent settings of ``agy`` are here. Questions, renaming, usage
-and quota are empty or refused for now.
+Reading a session and the agent settings of ``agy`` are here. Questions and renaming
+are empty or refused for now.
 Design: ``docs/plans/2026-12-17-antigravity-mvp-design.md``.
 """
 
@@ -40,6 +40,9 @@ ATTACHMENT_POLICY = AttachmentPolicy(
 class AntigravityHelpers(BaseProviderHelpers):
     provider: ClassVar[Provider] = Provider.ANTIGRAVITY
     LABEL: ClassVar[str] = "Antigravity"
+    USAGE_SYNC_INTERVAL: ClassVar[int | None] = 5 * 60
+    # No price table: quotas are shown without cost figures.
+    USAGE_HAS_COSTS: ClassVar[bool] = False
     MODEL_VERSIONS: ClassVar[list[ModelVersion]] = constants.MODEL_VERSIONS
     SYNCED_SETTINGS_DEFAULTS: ClassVar[dict] = constants.SYNCED_SETTINGS_DEFAULTS
     AGENT_SETTINGS_CATEGORIES: ClassVar[dict[AgentSettingCategory, list[str]]] = constants.AGENT_SETTINGS_CATEGORIES

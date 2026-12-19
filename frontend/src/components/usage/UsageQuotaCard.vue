@@ -36,7 +36,7 @@ const { label, externalLink, fiveHour, sevenDay, fiveHourCost, sevenDayCost, fiv
 const { useRelativeTime, relativeFormat, formatAbsolute } = useUsageTimeFormat()
 
 const providerIcon = computed(() => getProviderIcon(props.provider))
-const showCosts = computed(() => settingsStore.areCostsShown)
+const showCosts = computed(() => settingsStore.areCostsShown && quota.hasCosts.value)
 
 // Unique anchors: several cards can live in the page (the sidebar, the home).
 const uid = useId()

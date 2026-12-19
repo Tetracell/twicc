@@ -1,8 +1,7 @@
 """Lifecycle of the Antigravity provider (phase 1: read-only).
 
 Initial sync (a producer thread) → background compute → watcher, in that order, as for the other
-providers. Nothing else runs: no usage, status page, commands or model-retirement tasks, since
-TwiCC does not drive ``agy`` yet.
+providers, plus the usage quota sync. No status page, commands or model-retirement tasks.
 """
 
 from __future__ import annotations
@@ -19,9 +18,11 @@ from twicc.core.enums import Provider
 from twicc.orchestrator import BaseOrchestrator
 from twicc.provider_homes import antigravity_brain_dir
 from twicc.providers.antigravity.agent_manager import AntigravityAgentManager
+from twicc.providers.antigravity.helpers import AntigravityHelpers
 from twicc.providers.antigravity.initial_sync import sync_all
 from twicc.providers.antigravity.layout import scan_transcripts
 from twicc.providers.antigravity.sessions_watcher import get_watcher
+from twicc.providers.antigravity.usage_task import run_usage_sync
 from twicc.providers.background_compute_task import (
     ComputeContext,
     start_background_compute_task,
@@ -69,6 +70,8 @@ class AntigravityOrchestrator(BaseOrchestrator):
         self._compute_task: asyncio.Task | None = None
         self._compute_ctx: ComputeContext | None = None
         self._watcher_task: asyncio.Task | None = None
+        self._usage_task: asyncio.Task | None = None
+        self._usage_stop_event = asyncio.Event()
 
     def request_thread_stop(self) -> None:
         self._sync_stop_event.set()
@@ -81,6 +84,9 @@ class AntigravityOrchestrator(BaseOrchestrator):
         self.compute_done.clear()
         self._sync_task = self._create_task(self._initial_sync_task())
         self._orch_task = self._create_task(self._dependency_orchestrator())
+        self._usage_stop_event.clear()
+        interval = AntigravityHelpers.USAGE_SYNC_INTERVAL
+        self._usage_task = self._create_task(run_usage_sync(self._usage_stop_event, interval))
 
     async def shutdown(self) -> None:
         self._sync_stop_event.set()
@@ -88,6 +94,9 @@ class AntigravityOrchestrator(BaseOrchestrator):
             self._compute_ctx.stop_event.set()
         self.initial_sync_done.set()
         self.compute_done.set()
+        self._usage_stop_event.set()
+        if self._usage_task is not None:
+            await _cancel_task(self._usage_task, "Antigravity usage sync task")
 
         # Before any await: the dependency task is released by initial_sync_done and must not
         # start compute or the watcher while the provider is going down.

@@ -102,7 +102,7 @@ class TestHooks:
     def test_timestamp_and_model_and_usage(self, compute):
         planner = records("multi_tool_truncated")[1]
         assert compute.extract_item_timestamp(planner).isoformat() == "2026-12-18T06:09:03+00:00"
-        assert compute.extract_runtime_fields(planner) == {"model": "gemini-4-hydrogen-high"}
+        assert compute.extract_runtime_fields(planner) == {"model": "gemini-4-hydrogen-high", "context_max": 1_048_576}
         assert compute.extract_runtime_fields(records("multi_tool_truncated")[2]) == {}
 
         class Item:
@@ -111,10 +111,10 @@ class TestHooks:
 
         item = Item()
         compute.compute_item_cost_and_usage(item, planner, set(), None)
-        assert item.context_usage == 9964 + 0 and item.cost is None
+        assert item.context_usage == 9964 + 555 and item.cost is None
         item = Item()
         compute.compute_item_cost_and_usage(item, records("multi_tool_truncated")[4], set(), None)
-        assert item.context_usage == 2866 + 7696
+        assert item.context_usage == 2866 + 7696 + 201
         item = Item()
         compute.compute_item_cost_and_usage(item, {"type": "PLANNER_RESPONSE", "input_tokens": "x"}, set(), None)
         assert item.context_usage is None
@@ -241,7 +241,8 @@ def test_session_fields_after_a_batch(db):
     session = run_batch("multi_tool_truncated")
     session.refresh_from_db()
     assert session.model == "gemini-4-hydrogen-high"
-    assert session.context_usage == 8488 + 10560  # the last planner line's prompt size
+    assert session.context_usage == 8488 + 10560 + 456  # the last planner line: what agy counts as used
+    assert session.context_max == 1_048_576
 
 
 def test_an_unresolvable_result_is_unpaired_in_live(compute, db):

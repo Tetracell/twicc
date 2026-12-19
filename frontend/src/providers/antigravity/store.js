@@ -24,6 +24,18 @@ export const useAntigravityStore = defineStore('antigravity', () => {
         if (UNTRUSTED_PERMISSION_MODES.includes(value)) defaultUntrustedPermissionMode.value = value
     }
 
+    // Usage quotas: ``null`` until the bootstrap seed or the first ``usage_updated`` push.
+    const usage = ref(null)
+    const usageRefreshing = ref(false)
+
+    function setUsage(success, reason, raw, computed) {
+        usage.value = { success, reason, raw, computed }
+        if (reason === 'manual') usageRefreshing.value = false
+    }
+    function setUsageRefreshing(value) {
+        usageRefreshing.value = !!value
+    }
+
     // Seeded from the bootstrap payload.
     const agentSettingsCategories = ref({ live: [], idle: [], startup: [] })
     const modelRegistry = ref([])
@@ -49,6 +61,10 @@ export const useAntigravityStore = defineStore('antigravity', () => {
         setDefaultEffort,
         setDefaultPermissionMode,
         setDefaultUntrustedPermissionMode,
+        usage,
+        usageRefreshing,
+        setUsage,
+        setUsageRefreshing,
         agentSettingsCategories,
         setAgentSettingsCategories,
         modelRegistry,

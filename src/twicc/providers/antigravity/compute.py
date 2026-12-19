@@ -19,6 +19,7 @@ import orjson
 
 from twicc.core.content_storage.readers import effective_current, load_current
 from twicc.core.enums import ItemKind, Provider
+from twicc.providers.antigravity.constants import CONTEXT_WINDOW
 from twicc.providers.antigravity import transcript
 from twicc.providers.antigravity.pairing import CallCursor, is_boundary, result_call_id
 from twicc.providers.antigravity.summaries import read_summary
@@ -106,19 +107,19 @@ class AntigravitySessionCompute(BaseSessionCompute):
         return transcript.line_timestamp(parsed_json)
 
     def extract_runtime_fields(self, parsed_json: dict) -> dict:
-        """The model of a planner line. The working directory comes from the summaries database, not the transcript."""
+        """The model and context window of a planner line. The working directory comes from the summaries database."""
         model = parsed_json.get("model")
         if parsed_json.get("type") == transcript.TYPE_PLANNER_RESPONSE and isinstance(model, str) and model:
-            return {"model": model}
+            return {"model": model, "context_max": CONTEXT_WINDOW}
         return {}
 
     def compute_item_cost_and_usage(
         self, item: SessionItem, parsed_json: dict, seen_message_ids: set[str], current_model: str | None,
     ) -> None:
-        """Context usage is the prompt size of a planner line; there is no price table, so no cost."""
+        """Context usage is what ``agy`` reports as used: prompt and output of a planner line. No price, so no cost."""
         if parsed_json.get("type") != transcript.TYPE_PLANNER_RESPONSE:
             return
-        total = sum(_tokens(parsed_json.get(key)) for key in ("input_tokens", "cache_read_tokens"))
+        total = sum(_tokens(parsed_json.get(key)) for key in ("input_tokens", "cache_read_tokens", "output_tokens"))
         if total > 0:
             item.context_usage = total
 

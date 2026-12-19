@@ -61,3 +61,6 @@ AGENT_SETTINGS_CATEGORIES: dict[AgentSettingCategory, list[str]] = {
 
 UNTRUSTED_PERMISSION_MODES: frozenset[str] = frozenset({"default", "plan"})
 UNTRUSTED_PERMISSION_MODE_SYNCED_KEY: str = "antigravityDefaultUntrustedPermissionMode"
+
+# The window ``agy`` 1.6.1 reports for both models (ACP ``usage_update.size``).
+CONTEXT_WINDOW = 1_048_576

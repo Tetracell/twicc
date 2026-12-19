@@ -1,7 +1,7 @@
 // frontend/src/providers/antigravity/ws.js
 //
-// Antigravity's WebSocket surface: one outbound message, the answer to a tool approval. The backend
-// sends none of its own yet; the handler keeps the registry uniform.
+// Antigravity's WebSocket surface: the answer to a tool approval and the usage refresh. The backend
+// sends no message of its own; the handler keeps the registry uniform.
 
 import { sendWsMessage } from '../../composables/useWebSocket'
 
@@ -17,6 +17,11 @@ export function respondToPendingRequest(sessionId, requestId, responseData) {
         request_id: requestId,
         ...responseData,
     })
+}
+
+/** Ask the backend for fresh usage quotas; the answer is a ``usage_updated`` with reason ``manual``. */
+export function sendCheckUsage() {
+    return sendWsMessage({ type: 'antigravity:check_usage' })
 }
 
 export const antigravityWsHandler = {
