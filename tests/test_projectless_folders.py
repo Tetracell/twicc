@@ -166,6 +166,21 @@ async def test_projection_once_per_provider(monkeypatch, no_codex):
 
 
 @pytest.mark.asyncio
+async def test_a_provider_without_a_trust_entry_projects_nothing(monkeypatch, no_codex, caplog):
+    claude_write = Mock()
+    monkeypatch.setattr(trust, "_claude_write", claude_write)
+    path = await new_folder()
+
+    await folders.ensure_folder_projected(path, Provider.ANTIGRAVITY)
+
+    claude_write.assert_not_called()
+    no_codex.assert_not_called()
+    assert "projection failed" not in caplog.text
+    folder = await row(path)
+    assert (folder.projected_claude, folder.projected_codex) == (False, False)
+
+
+@pytest.mark.asyncio
 async def test_set_folder_trust_projects_both(monkeypatch, no_codex):
     claude_write = Mock()
     monkeypatch.setattr(trust, "_claude_write", claude_write)
