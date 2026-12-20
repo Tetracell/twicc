@@ -20,6 +20,7 @@ from twicc.core.models import SessionType
 from twicc.projectless import is_projectless, project_id_for_cwd, session_folder_of
 from twicc.provider_homes import antigravity_brain_dir
 from twicc.providers.antigravity import launches
+from twicc.providers.antigravity.artifacts import sync_conversation_artifacts
 from twicc.providers.antigravity.compute import get_compute as _get_compute
 from twicc.providers.antigravity.layout import conversation_id_of, scan_transcripts
 from twicc.providers.antigravity.summaries import read_summary
@@ -63,6 +64,7 @@ class AntigravitySessionsWatcher(BaseSessionsWatcher):
             )
         self._retries.pop(path, None)
         self._cancel_retry(path)
+        await asyncio.to_thread(sync_conversation_artifacts, conversation_id, brain_dir=self.projects_dir)
         project_id = project_id_for_cwd(cwd)
         return ParsedSessionFile(
             project_id, conversation_id, SessionType.SESSION, file_path=str(relative),
