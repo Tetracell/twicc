@@ -221,6 +221,21 @@ def test_batch_and_live_write_the_same_links(name, db, tmp_path):
 
 
 @pytest.mark.usefixtures("registered", "metadata_rows")
+def test_a_current_session_links_its_results_live(db, tmp_path):
+    """A session at the current compute version finds calls through its facts only (not raw lines)."""
+    from django.conf import settings
+
+    batch = _links(run_batch("multi_tool_truncated"))
+    session = _session("live-current")
+    Session.objects.filter(id=session.id).update(compute_version=settings.ANTIGRAVITY_COMPUTE_VERSION)
+    session.refresh_from_db()
+    path = tmp_path / "current.jsonl"
+    path.write_bytes(b"".join(orjson.dumps(record) + b"\n" for record in records("multi_tool_truncated")))
+    drain_live_sync(get_compute(), session, path)
+    assert _links(session) == batch
+
+
+@pytest.mark.usefixtures("registered", "metadata_rows")
 def test_links_point_from_each_result_to_its_call(db):
     links = _links(run_batch("multi_tool_truncated"))
     # line numbers are step_index + 1

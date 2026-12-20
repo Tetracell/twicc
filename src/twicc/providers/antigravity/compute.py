@@ -37,6 +37,7 @@ from twicc.providers.compute_base import (
 
 if TYPE_CHECKING:
     from twicc.core.models import SessionItem
+    from twicc.providers.history_facts import HistoryFact, HistoryFactContext
 
 # Result id returned when a result pairs with no call: matches nothing, so no link is written.
 UNPAIRED = "agy-unpaired"
@@ -133,6 +134,23 @@ class AntigravitySessionCompute(BaseSessionCompute):
         if parsed_json.get("type") != transcript.TYPE_PLANNER_RESPONSE:
             return {}
         return {call.call_id: call.name for call in transcript.tool_calls(parsed_json)}
+
+    def extract_history_facts(
+        self, parsed: dict, *, line_num: int, history: HistoryFactContext,
+    ) -> list[HistoryFact]:
+        """One ``TOOL_CALL`` fact per call of a planner line, keyed by the pairing's call id.
+
+        A current session's live linking finds a result's call through these facts only: without
+        them no result is ever linked, and every result card waits forever.
+        """
+        from twicc.providers.history_facts import HistoryFact, HistoryFactKind
+
+        if parsed.get("type") != transcript.TYPE_PLANNER_RESPONSE:
+            return []
+        return [
+            HistoryFact(line_num, HistoryFactKind.TOOL_CALL, call.call_id, {"source_line": line_num, "tool_name": call.name})
+            for call in transcript.tool_calls(parsed)
+        ]
 
     def extract_tool_result_info(
         self, parsed_json: dict, *, session_id: str, tool_use_map: dict[str, ToolUseEntry] | None = None,
