@@ -133,7 +133,7 @@ Pair your TwiCC with another person's, so your agents can exchange messages and 
 
 ## How it works
 
-TwiCC reads the JSONL data files written by each provider and indexes them into a local SQLite database (`~/.twicc/db/data.sqlite`). By default, Claude Code sessions are read from `~/.claude/projects/` and Codex sessions from `~/.codex/sessions/` (see [Configuration](#configuration) to point TwiCC at other provider homes). **Provider data files remain the source of truth** — TwiCC never modifies them. Whether you use Claude Code or Codex directly from the terminal or through TwiCC, everything shows up in the same place. On each startup it re-syncs any changes, and while running it keeps watching for new and updated sessions.
+TwiCC reads the JSONL data files written by each provider and indexes them into a local SQLite database (`~/.twicc/db/data.sqlite`). By default, Claude Code sessions are read from `~/.claude/projects/` and Codex sessions from `~/.codex/sessions/` (see [Configuration](#configuration) to point TwiCC at other provider homes). **Provider data files remain the source of truth** — TwiCC only reads them, except when you explicitly delete a session, which removes that session's provider files. Whether you use Claude Code or Codex directly from the terminal or through TwiCC, everything shows up in the same place. On each startup it re-syncs any changes, and while running it keeps watching for new and updated sessions.
 
 When you start a session or send messages through TwiCC, it uses the provider SDK under the hood: the [Claude Agent SDK](https://github.com/anthropics/claude-agent-sdk-python) for Claude Code and OpenAI's [Codex SDK](https://github.com/openai/codex/tree/main/sdk/python) (vendored) for Codex. This means it uses your existing provider credentials and configuration — there is nothing extra to set up. The conversation data written by the provider is then picked up by TwiCC's file watcher and broadcast to the UI in real time over WebSocket.
 
@@ -196,7 +196,7 @@ TwiCC sends anonymous usage statistics by default: counters, booleans, enums, an
 
 ### Can I use TwiCC while Claude Code or Codex is running?
 
-Yes. TwiCC only reads provider data files and never modifies them.
+Yes. TwiCC only reads provider data files. The one exception is deleting a session, which you do yourself from the interface: it removes that session's provider files. A session with a running agent cannot be deleted.
 
 ### Where is my data stored?
 
