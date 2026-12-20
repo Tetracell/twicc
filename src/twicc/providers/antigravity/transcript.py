@@ -153,6 +153,17 @@ def _take_trailing_block(text: str, tag: str) -> tuple[str, str | None]:
     return text[:start].rstrip(), inner.strip("\n")
 
 
+def request_start(content: str) -> int:
+    """Where the user's own text starts in a ``USER_INPUT`` content (after ``<USER_REQUEST>`` and its newlines)."""
+    opening = f"<{_REQUEST_TAG}>"
+    if not content.startswith(opening):
+        return 0
+    index = len(opening)
+    while index < len(content) and content[index] == "\n":
+        index += 1
+    return index
+
+
 def split_user_input(content: str) -> UserInput:
     """Split a ``USER_INPUT`` into the request and the metadata ``agy`` wraps around it.
 

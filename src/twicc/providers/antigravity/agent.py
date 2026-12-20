@@ -17,6 +17,7 @@ from twicc.agent.states import AgentState, PendingRequest
 from twicc.core.enums import Provider
 from twicc.core.ui_messages import ui_message, ui_message_text
 from twicc.providers.antigravity.acp import AcpClosed, AcpError
+from twicc.providers.antigravity.artifacts import sync_conversation_artifacts
 from twicc.providers.antigravity.connection import AcpConnection
 
 logger = logging.getLogger(__name__)
@@ -29,9 +30,14 @@ CANCELLED_OUTCOME = {"outcome": {"outcome": "cancelled"}}
 class AntigravityAgent(BaseAgent):
     provider: ClassVar[Provider] = Provider.ANTIGRAVITY
 
-    def __init__(self, session_id: str, project_id: str, cwd: str, agent_settings, *, connection: AcpConnection) -> None:
+    def __init__(
+        self, session_id: str, project_id: str, cwd: str, agent_settings, *,
+        connection: AcpConnection, first_prompt: str | None = None,
+    ) -> None:
         super().__init__(session_id, project_id, cwd, agent_settings)
         self._connection = connection
+        # The first message with its attachments list, built once the conversation id was known.
+        self._first_prompt = first_prompt
         self._turn_task: asyncio.Task | None = None
         self._exit_task: asyncio.Task | None = None
         self._stopping = False
@@ -46,7 +52,8 @@ class AntigravityAgent(BaseAgent):
     async def start(self, text: str, on_state_change, resume: bool, **kwargs: Any) -> None:
         self._state_change_callback = on_state_change
         self._exit_task = asyncio.create_task(self._watch_exit(), name="antigravity-acp-exit")
-        await self._begin_turn(text)
+        prompt, self._first_prompt = self._first_prompt, None
+        await self._begin_turn(text if prompt is None else prompt)
 
     async def send(self, text: str, **kwargs: Any) -> bool:
         if self.state != AgentState.USER_TURN:
@@ -125,6 +132,7 @@ class AntigravityAgent(BaseAgent):
             await self._fail_turn(error.message)
         else:
             # Every stop reason (end of turn, cancelled, refusal, limit) gives the turn back.
+            await asyncio.to_thread(sync_conversation_artifacts, self.session_id)
             self.last_activity = time.time()
             if not self._stopping and self._set_state(AgentState.USER_TURN):
                 await self._notify_state_change()

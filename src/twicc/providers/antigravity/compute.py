@@ -17,10 +17,13 @@ from typing import TYPE_CHECKING, ClassVar
 
 import orjson
 
+from twicc.context_injection import ATTACHMENTS_BLOCK_MARKER, ATTACHMENTS_KEY, extract_attachments_block
 from twicc.core.content_storage.readers import effective_current, load_current
+from twicc.core.services.attachments.types import UserTextSlot
 from twicc.core.enums import ItemKind, Provider
 from twicc.providers.antigravity.constants import CONTEXT_WINDOW
 from twicc.providers.antigravity import transcript
+from twicc.providers.antigravity.attachments import split_request_attachments
 from twicc.providers.antigravity.pairing import CallCursor, is_boundary, result_call_id
 from twicc.providers.antigravity.summaries import read_summary
 from twicc.providers.compute_base import (
@@ -89,7 +92,7 @@ class AntigravitySessionCompute(BaseSessionCompute):
         if kind == transcript.TYPE_USER_INPUT:
             content = parsed_json.get("content")
             has_request = isinstance(content, str) and bool(transcript.split_user_input(content).request)
-            return ItemKind.USER_MESSAGE if has_request else ItemKind.SYSTEM
+            return ItemKind.USER_MESSAGE if has_request or _has_attachments(parsed_json) else ItemKind.SYSTEM
         if kind == transcript.TYPE_PLANNER_RESPONSE:
             if parsed_json.get("content"):
                 return ItemKind.ASSISTANT_MESSAGE
@@ -199,7 +202,9 @@ class AntigravitySessionCompute(BaseSessionCompute):
             return _EMPTY_ANALYSIS._replace(has_tool_result=True, tool_result_id=answered, tool_result_error=error)
         if kind == transcript.TYPE_USER_INPUT:
             text = self.extract_user_message_text(parsed_json)
-            return _EMPTY_ANALYSIS._replace(has_visible_content=bool(text), text_content=text)
+            return _EMPTY_ANALYSIS._replace(
+                has_visible_content=bool(text) or _has_attachments(parsed_json), text_content=text,
+            )
         if kind == transcript.TYPE_PLANNER_RESPONSE:
             content = parsed_json.get("content")
             text = content if isinstance(content, str) and content else None
@@ -219,6 +224,34 @@ class AntigravitySessionCompute(BaseSessionCompute):
                 if isinstance(value, str) and value.startswith(("/", "~")) or _is_drive_path(value):
                     paths.append(value)
         return paths
+
+    def _extract_attachments(self, parsed_json: dict, *, session_id: str, in_memory_items=None) -> bool:
+        """Move the ``<twicc:attachments>`` block that opens a user request into ``twicc_attachments``.
+
+        ``agy`` stores the prompt as one string, so the block is located at the head of the request
+        and checked by the shared validation as a one-entry text array. Files only: a block naming
+        an inline entry fails that check and stays text.
+        """
+        if ATTACHMENTS_KEY in parsed_json or parsed_json.get("type") != transcript.TYPE_USER_INPUT:
+            return False
+        content = parsed_json.get("content")
+        if not isinstance(content, str) or ATTACHMENTS_BLOCK_MARKER not in content:
+            return False
+        found = split_request_attachments(content, transcript.request_start(content))
+        if found is None:
+            return False
+        holder = {"content": [{"type": "text", "text": found.block}]}
+        self._prepare_attachment_owners(session_id=session_id, in_memory_items=in_memory_items)
+        result = extract_attachments_block(
+            (UserTextSlot(holder, "content", "claude"),),
+            self.attachment_owners(parsed_json, session_id=session_id),
+            session_id=session_id,
+        )
+        if result is None:
+            return False
+        parsed_json["content"] = content[:found.start] + content[found.end:]
+        parsed_json[ATTACHMENTS_KEY] = result
+        return True
 
     # ── what agy does not have ────────────────────────────────────────────
 
@@ -248,6 +281,11 @@ class AntigravitySessionCompute(BaseSessionCompute):
         if parsed_json.get("type") != transcript.TYPE_USER_INPUT or not isinstance(content, str):
             return None
         return transcript.split_user_input(content).request or None
+
+
+def _has_attachments(parsed_json: dict) -> bool:
+    attachments = parsed_json.get(ATTACHMENTS_KEY)
+    return isinstance(attachments, dict) and bool(attachments.get("entries"))
 
 
 def _tokens(value: object) -> int:

@@ -39,7 +39,7 @@ All seven steps are done. Choices made in step 4:
 
 - A TwiCC-started session takes its project from the launch (`launches.py`), so it does not depend on the summaries row.
 - A message sent while a turn runs is refused: whether `agy` can be steered mid-turn is not known.
-- Attachments are refused for now.
+- Attachments are refused for now. *Superseded (2026-12-20): attachments are delivered as files, see below.*
 - Approval requests wait for the user; the approval timeout setting does not apply to them, as in the other providers' asking modes.
 - Step 6 came before step 5: sending, interrupting and approving work without any setting, on the defaults of `agy`.
 
@@ -64,3 +64,11 @@ Driven over the interface's WebSocket messages, not through a browser: new sessi
 Seen once and not reproduced in five tries: on the first session of a fresh data directory, a second message sent the instant the first turn ended was refused with "A session already owns this creation id" (the session record was probably not there yet).
 
 Not checked: any screen in a browser, and `agy`'s sign-in from the systemd service environment.
+
+## Attachments (2026-12-20, `agy` 1.6.1)
+
+- Every composer attachment is handed over as a file: TwiCC's planner promotes it into the session's attachments folder and the prompt starts with the `<twicc:attachments>` list naming it. Nothing is native, although `agy` advertises image and embedded-context prompt input: native delivery would need its transcript shape first.
+- `agy` concatenates the text blocks of a `session/prompt` with **no separator** (checked on the real `agy`), so the list and the user's text go out as one block separated by a blank line (`providers/antigravity/attachments.py`).
+- A new session prepares the files before the lock and finishes them under the id `agy` gives, in `_create_agent`, as Codex does. A follow-up commits them first; a session still in a turn is refused before anything is committed.
+- The compute takes the list back out of the head of the stored `<USER_REQUEST>` into `twicc_attachments`, with the shared validation (owner and file-only checks), so the chat shows the file chips. A list typed by the user, or one naming another session's files, stays text. Compute version 3.
+- The legacy native `images` / `documents` fields are still refused.

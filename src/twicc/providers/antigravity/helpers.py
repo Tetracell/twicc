@@ -24,8 +24,9 @@ from twicc.providers.helpers import AgentSettingCategory, AttachmentPolicy, Base
 if TYPE_CHECKING:
     from twicc.core.models import SessionItem
 
-# ``agy`` takes no attachment from TwiCC yet: nothing is delivered natively, every file is
-# handed over as a file. Revisit with the live-execution phase.
+# Nothing is delivered natively: every attachment is handed over as a file, named in the
+# prompt's attachments list (``providers/antigravity/attachments.py``). ``agy`` advertises image
+# and embedded-context prompt input over ACP; native delivery would need its transcript shape.
 ATTACHMENT_POLICY = AttachmentPolicy(
     native_kinds=frozenset(),
     pdf_native_max_bytes=None,

@@ -64,8 +64,9 @@ const AGENT_SETTINGS_CHOICES = () => ({
 const MODEL_LABELS = { 'gemini-4-hydrogen': 'Gemini Hydrogen', 'gemini-helium': 'Gemini Helium' }
 
 /**
- * Antigravity (``agy``) provider helpers. Messages, interrupt and the model, thinking level and
- * permission mode settings; there is no attachment, usage, status page, command or auth surface yet.
+ * Antigravity (``agy``) provider helpers. Messages, attachments (as files only), interrupt, usage
+ * quotas and the model, thinking level and permission mode settings; there is no status page,
+ * command or auth surface yet.
  */
 export class AntigravityHelpers extends BaseProviderHelpers {
     static provider = PROVIDER.ANTIGRAVITY
