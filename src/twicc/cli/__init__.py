@@ -1347,6 +1347,37 @@ def _artifacts_unbookmark(
     run_unbookmark(session_id=session_id, path=path, timeout=timeout)
 
 
+@artifacts_app.command(name="publish")
+def _artifacts_publish(
+    session_id: str = typer.Argument(help="Target session: a session id, 'self', or 'parent'."),
+    path: str = typer.Argument(
+        metavar="PATH",
+        help="Path to a regular file anywhere on disk to copy into the session's artifacts directory.",
+    ),
+    name: str = typer.Option(
+        None,
+        "--name",
+        help="Optional relative destination path inside the session's artifacts directory (defaults to the filename).",
+    ),
+) -> None:
+    """Publish a file from anywhere on disk into a session's Artifacts tab.
+
+    Copies the file atomically into ``<data_dir>/artifacts/<session_id>/`` so
+    ArtifactsWatcher reveals it live without touching the original file.
+    """
+    from twicc.cli._session_keywords import (
+        SELF_PARENT_KEYWORDS,
+        resolve_session_keyword,
+    )
+
+    session_id = resolve_session_keyword(
+        session_id, param_name="SESSION_ID", allowed=SELF_PARENT_KEYWORDS,
+    )
+    from twicc.cli.artifacts_mutation import run_publish
+
+    run_publish(session_id=session_id, path=path, name=name)
+
+
 share_app = typer.Typer(
     name="share",
     help="List / show shares (read). Manage share links (create/revoke/…).",

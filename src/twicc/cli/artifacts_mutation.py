@@ -12,6 +12,12 @@ final status ``updated``). ``unbookmark`` removes it
 
 from __future__ import annotations
 
+import os
+import shutil
+import stat
+import tempfile
+from pathlib import Path
+
 import typer
 
 
@@ -76,3 +82,55 @@ def run_unbookmark(*, session_id: str, path: str, timeout: int) -> None:
         success_status="deleted",
         timeout=timeout,
     )
+
+
+def _validate_dest_rel(name: str) -> Path:
+    if not name or name.startswith(("/", "\\")) or "\x00" in name:
+        raise ValueError(f"Destination name must be a relative path (got {name!r}).")
+    rel = Path(name)
+    if rel.is_absolute() or any(part in ("", ".", "..") for part in rel.parts):
+        raise ValueError(f"Destination name must stay inside the session artifacts dir (got {name!r}).")
+    return rel
+
+
+def run_publish(*, session_id: str, path: str, name: str | None = None) -> None:
+    """Copy a regular file from anywhere on disk into the session's artifacts directory."""
+    from twicc.cli._output import emit_error, emit_json
+    from twicc.paths import get_session_artifacts_dir
+
+    if not session_id or os.sep in session_id or session_id in (".", ".."):
+        emit_error(f"Error: invalid session_id {session_id!r}.", code=2)
+
+    src = Path(path).expanduser()
+    try:
+        src_stat = src.stat()
+    except OSError as error:
+        emit_error(f"Error: cannot read source file '{src}': {error}", code=1)
+    if not stat.S_ISREG(src_stat.st_mode):
+        emit_error(f"Error: source path '{src}' is not a regular file.", code=1)
+
+    try:
+        dest_rel = _validate_dest_rel(name if name is not None else src.name)
+    except ValueError as error:
+        emit_error(f"Error: {error}", code=2)
+
+    dst = get_session_artifacts_dir(session_id) / dest_rel
+    dst.parent.mkdir(parents=True, exist_ok=True)
+    fd, tmp_name = tempfile.mkstemp(prefix=".twicc-publish-", dir=dst.parent)
+    os.close(fd)
+    try:
+        shutil.copy2(src, tmp_name)
+        os.replace(tmp_name, dst)
+    except BaseException:
+        try:
+            os.unlink(tmp_name)
+        except OSError:
+            pass
+        raise
+
+    emit_json({
+        "session_id": session_id,
+        "source_path": str(src),
+        "relative_path": dest_rel.as_posix(),
+        "artifact_path": str(dst),
+    })
