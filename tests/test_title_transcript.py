@@ -64,7 +64,7 @@ def test_superseded_default_prompts_are_dropped_but_a_custom_one_is_kept():
     from twicc import synced_settings as ss
 
     current = ss.SYNCED_SETTINGS_DEFAULTS["titleSystemPrompt"]
-    assert len(ss._SUPERSEDED_TITLE_SYSTEM_PROMPTS) == 1
+    assert len(ss._SUPERSEDED_TITLE_SYSTEM_PROMPTS) == 2
     for old_default in ss._SUPERSEDED_TITLE_SYSTEM_PROMPTS:
         assert old_default != current and "{text}" in old_default
         stored = {"titleSystemPrompt": old_default}
@@ -80,6 +80,15 @@ def test_superseded_default_prompts_are_dropped_but_a_custom_one_is_kept():
     assert ss._migrate_legacy_settings(untouched) is False
     assert untouched["titleSystemPrompt"] == current
 
+
+
+def test_the_default_prompt_does_not_lead_to_one_language():
+    from twicc import synced_settings as ss
+
+    prompt = ss.SYNCED_SETTINGS_DEFAULTS["titleSystemPrompt"]
+    # A French example and a French-only rule made English sessions get French titles.
+    assert "hors ligne" not in prompt
+    assert "English messages give an English title" in prompt
 
 
 def test_bound_is_per_message_not_global():
@@ -149,7 +158,7 @@ Goal: the title covers ALL the main subjects of the whole conversation so far, n
 
 Stability matters: a title change is visible at once in the interface, the title moves under the user's eyes and can disturb them. Unnecessary changes are a cost, so keep the current title exactly unless updating it materially improves how well it covers the main subjects. A different wording of the same idea never does.
 
-But the title must evolve when: (1) a main subject of the conversation is missing from it; (2) it names a chore or a minor detail instead of a subject; (3) it is clearly wrong or much narrower than the conversation.
+But the title must evolve when: (1) a main subject of the conversation is missing from it; (2) it names a chore or a minor detail instead of a subject; (3) it is clearly wrong, in another language than the human's messages, or much narrower than the conversation.
 
 If none of these is true, answer with exactly the current title. If one is true, change it as little as possible: keep the words that are still right and add or replace only what is missing. Same rules as above: the title only."""
 

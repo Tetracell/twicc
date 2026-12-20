@@ -72,7 +72,9 @@ _logged_directories: set[str] = set()
 
 
 def _dir_name() -> str:
-    return f"hermetic-llm-{os.getuid()}"
+    # Shown to the model as its working directory: a word a model could take for a project
+    # name ends up in titles ("hermetic-llm" did), so the name says nothing but "temporary".
+    return f"tmp-{os.getuid()}"
 
 
 def hermetic_cwd(base: Path | None = None) -> Path:

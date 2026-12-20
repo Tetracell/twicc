@@ -12,7 +12,7 @@ from twicc.providers.claude_code.hermetic import (
 )
 from twicc.providers.hermetic import HermeticGuardViolation
 
-CWD = Path("/tmp/hermetic-llm-1000")
+CWD = Path("/tmp/tmp-1000")
 
 
 def good_init(**over):

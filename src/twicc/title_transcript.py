@@ -32,7 +32,7 @@ Goal: the title covers ALL the main subjects of the whole conversation so far, n
 
 Stability matters: a title change is visible at once in the interface, the title moves under the user's eyes and can disturb them. Unnecessary changes are a cost, so keep the current title exactly unless updating it materially improves how well it covers the main subjects. A different wording of the same idea never does.
 
-But the title must evolve when: (1) a main subject of the conversation is missing from it; (2) it names a chore or a minor detail instead of a subject; (3) it is clearly wrong or much narrower than the conversation.
+But the title must evolve when: (1) a main subject of the conversation is missing from it; (2) it names a chore or a minor detail instead of a subject; (3) it is clearly wrong, in another language than the human's messages, or much narrower than the conversation.
 
 If none of these is true, answer with exactly the current title. If one is true, change it as little as possible: keep the words that are still right and add or replace only what is missing. Same rules as above: the title only."""
 
