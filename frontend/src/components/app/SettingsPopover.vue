@@ -390,6 +390,7 @@ const colorSchemeOptions = computed(() => [
     { value: COLOR_SCHEME.SYSTEM, label: t('settings.general.colorScheme.system') },
     { value: COLOR_SCHEME.LIGHT, label: t('settings.general.colorScheme.light') },
     { value: COLOR_SCHEME.DARK, label: t('settings.general.colorScheme.dark') },
+    { value: COLOR_SCHEME.TOKYO_NIGHT, label: t('settings.general.colorScheme.tokyoNight') },
 ])
 
 // Session time format options for the select

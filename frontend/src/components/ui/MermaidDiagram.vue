@@ -14,7 +14,7 @@ const props = defineProps({
 
 const settingsStore = useSettingsStore()
 // Same theme as MarkdownContent for the current color scheme.
-const theme = computed(() => mermaidThemeFor(settingsStore._effectiveColorScheme))
+const theme = computed(() => mermaidThemeFor(settingsStore._effectiveColorScheme, settingsStore.colorScheme))
 
 const svg = ref('')
 const error = ref(null)

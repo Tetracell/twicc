@@ -1,0 +1,205 @@
+/* Tokyo Night dark theme overlay.
+   Applied on top of .wa-dark when the user selects the "Tokyo Night" color scheme.
+   Uses the official Tokyo Night (night) palette: deep indigo-night surfaces (#16161e / #1a1b26),
+   soft periwinkle foreground (#c0caf5), electric blue accent (#7aa2f7), and magenta aura (#bb9af7).
+   Loaded after surfaces.css so unlayered rules win cleanly over .wa-dark defaults without
+   affecting light or standard dark mode. */
+
+html.wa-dark.twicc-tokyo-night {
+    color-scheme: dark;
+
+    /* Tinted indigo-night neutral scale (replaces neutral-tint.css steps). */
+    --neutral-tint-hue: 266;
+    --wa-color-neutral-95: #e0e7ff;
+    --wa-color-neutral-90: #c0caf5;
+    --wa-color-neutral-80: #a9b1d6;
+    --wa-color-neutral-70: #9aa5ce;
+    --wa-color-neutral-60: #787c99;
+    --wa-color-neutral-50: #565f89;
+    --wa-color-neutral-40: #414868;
+    --wa-color-neutral-30: #3b4261;
+    --wa-color-neutral-20: #292e42;
+    --wa-color-neutral-10: #1f2335;
+    --wa-color-neutral-05: #16161e;
+
+    /* Brand scale shifted to Tokyo Night electric blue (#7aa2f7). */
+    --wa-color-brand-95: #e8efff;
+    --wa-color-brand-90: #d1deff;
+    --wa-color-brand-80: #b2c8fc;
+    --wa-color-brand-70: #96b5fa;
+    --wa-color-brand-60: #7aa2f7;
+    --wa-color-brand-50: #5d87e8;
+    --wa-color-brand-40: #466bc4;
+    --wa-color-brand-30: #33509a;
+    --wa-color-brand-20: #24376a;
+    --wa-color-brand-10: #1b2749;
+    --wa-color-brand-05: #151c33;
+
+    /* Semantic brand tokens derived from the Tokyo Night blue ramp. */
+    --wa-color-brand-fill-quiet: #1f2947;
+    --wa-color-brand-fill-normal: #293866;
+    --wa-color-brand-fill-loud: #7aa2f7;
+    --wa-color-brand-border-quiet: #2b3a66;
+    --wa-color-brand-border-normal: #415ca3;
+    --wa-color-brand-border-loud: #7aa2f7;
+    --wa-color-brand-on-quiet: #b4c8ff;
+    --wa-color-brand-on-normal: #dce6ff;
+    --wa-color-brand-on-loud: #15161e;
+
+    /* Surfaces & typography. */
+    --wa-color-surface-default: #1a1b26;
+    --wa-color-surface-raised: #24283b;
+    --wa-color-surface-lowered: #16161e;
+    --wa-color-surface-border: #2f354d;
+    --wa-color-text-normal: #c0caf5;
+    --wa-color-text-quiet: #787c99;
+    --wa-color-text-link: #7aa2f7;
+
+    /* Neutral semantic roles. */
+    --wa-color-neutral-fill-quiet: #1f2335;
+    --wa-color-neutral-fill-normal: #292e42;
+    --wa-color-neutral-fill-loud: #a9b1d6;
+    --wa-color-neutral-border-quiet: #292e42;
+    --wa-color-neutral-border-normal: #3b4261;
+    --wa-color-neutral-border-loud: #565f89;
+    --wa-color-neutral-on-quiet: #a9b1d6;
+    --wa-color-neutral-on-normal: #c0caf5;
+    --wa-color-neutral-on-loud: #15161e;
+
+    /* Semantic status accents (Tokyo Night green / amber / rose). */
+    --wa-color-success-fill-quiet: #1f2c27;
+    --wa-color-success-fill-normal: #293e32;
+    --wa-color-success-fill-loud: #9ece6a;
+    --wa-color-success-border-quiet: #2c4637;
+    --wa-color-success-border-normal: #4f7748;
+    --wa-color-success-border-loud: #9ece6a;
+    --wa-color-success-on-quiet: #b8df8e;
+    --wa-color-success-on-normal: #d2edaa;
+    --wa-color-success-on-loud: #15161e;
+
+    --wa-color-warning-fill-quiet: #2b2622;
+    --wa-color-warning-fill-normal: #3c3329;
+    --wa-color-warning-fill-loud: #e0af68;
+    --wa-color-warning-border-quiet: #463a2c;
+    --wa-color-warning-border-normal: #7b603b;
+    --wa-color-warning-border-loud: #e0af68;
+    --wa-color-warning-on-quiet: #ecc68c;
+    --wa-color-warning-on-normal: #f4dbb2;
+    --wa-color-warning-on-loud: #15161e;
+
+    --wa-color-danger-fill-quiet: #2e1d29;
+    --wa-color-danger-fill-normal: #432436;
+    --wa-color-danger-fill-loud: #f7768e;
+    --wa-color-danger-border-quiet: #4f283d;
+    --wa-color-danger-border-normal: #8f3f58;
+    --wa-color-danger-border-loud: #f7768e;
+    --wa-color-danger-on-quiet: #ffa4b6;
+    --wa-color-danger-on-normal: #ffc5d0;
+    --wa-color-danger-on-loud: #15161e;
+
+    /* Controls, dividers, progress tracks & pressed states. */
+    --divider-color: color-mix(in oklab, #7aa2f7 28%, #2f354d);
+    --progress-track: #2f354d;
+    --field-bg: color-mix(in oklab, #15161e 55%, transparent);
+    --wa-form-control-background-color: var(--field-bg);
+    --wa-color-mix-active: #0c0d14 22%;
+    --selection-bg-color: color-mix(in oklab, #3d59a1 65%, transparent);
+
+    /* Glow tokens (glow.css). */
+    --glow-accent: #7aa2f7;
+    --glow-accent-shifted: #bb9af7;
+    --glow-context-ring: color-mix(in oklab, #7aa2f7 70%, #bb9af7);
+
+    /* Floating canvas & panel surfaces (surfaces.css). */
+    --canvas-color: #16161e;
+    --canvas-aura-start: color-mix(in oklab, #7aa2f7 26%, transparent);
+    --canvas-aura-end: color-mix(in oklab, #bb9af7 22%, transparent);
+    --canvas-aura-start-size: 96rem 70rem;
+    --canvas-aura-end-size: 88rem 65rem;
+    --canvas-aura-end-at: 100% 100%;
+    --canvas-aura-fade: 80%;
+    --canvas-drawer-top: color-mix(in oklab, var(--canvas-aura-start) 85%, transparent);
+    --panel-veil: color-mix(in oklab, #1a1b26 78%, transparent);
+    --canvas-flat: #191b27;
+    --panel-shadow:
+        0 1px 2px rgba(0, 0, 0, 0.45),
+        0 6px 10px -6px rgba(0, 0, 0, 0.6);
+    --panel-overlay-shadow:
+        0 2px 4px rgba(0, 0, 0, 0.5),
+        0 14px 18px -14px rgba(0, 0, 0, 0.72);
+    --block-card-bg: color-mix(in oklab, #24283b 78%, var(--surface-solid));
+    --block-card-border: color-mix(in oklab, #7aa2f7 38%, #292e42);
+
+    /* Markdown base text color. */
+    --markdown-text-color: #c0caf5;
+}
+
+/* Tokyo Night GitHub-markdown overrides (follows github-markdown-themes.css). */
+html.wa-dark.twicc-tokyo-night .markdown-body {
+    color-scheme: dark;
+    --focus-outlineColor: #7aa2f7;
+    --fgColor-default: var(--markdown-text-color);
+    --fgColor-muted: #787c99;
+    --fgColor-accent: #7aa2f7;
+    --fgColor-success: #9ece6a;
+    --fgColor-attention: #e0af68;
+    --fgColor-danger: #f7768e;
+    --fgColor-done: #bb9af7;
+    --bgColor-default: #1a1b26;
+    --bgColor-muted: #1f2335;
+    --bgColor-neutral-muted: #292e4280;
+    --bgColor-attention-muted: #e0af6824;
+    --borderColor-default: #3b4261;
+    --borderColor-muted: #2f354db3;
+    --borderColor-neutral-muted: #2f354db3;
+    --borderColor-accent-emphasis: #7aa2f7;
+    --borderColor-success-emphasis: #9ece6a;
+    --borderColor-attention-emphasis: #e0af68;
+    --borderColor-danger-emphasis: #f7768e;
+    --borderColor-done-emphasis: #bb9af7;
+    --color-prettylights-syntax-comment: #565f89;
+    --color-prettylights-syntax-constant: #ff9e64;
+    --color-prettylights-syntax-constant-other-reference-link: #7dcfff;
+    --color-prettylights-syntax-entity: #7aa2f7;
+    --color-prettylights-syntax-storage-modifier-import: #c0caf5;
+    --color-prettylights-syntax-entity-tag: #f7768e;
+    --color-prettylights-syntax-keyword: #bb9af7;
+    --color-prettylights-syntax-string: #9ece6a;
+    --color-prettylights-syntax-variable: #e0af68;
+    --color-prettylights-syntax-brackethighlighter-unmatched: #f7768e;
+    --color-prettylights-syntax-brackethighlighter-angle: #787c99;
+    --color-prettylights-syntax-invalid-illegal-text: #c0caf5;
+    --color-prettylights-syntax-invalid-illegal-bg: #db4b4b;
+    --color-prettylights-syntax-carriage-return-text: #c0caf5;
+    --color-prettylights-syntax-carriage-return-bg: #f7768e;
+    --color-prettylights-syntax-string-regexp: #b4f9f8;
+    --color-prettylights-syntax-markup-list: #e0af68;
+    --color-prettylights-syntax-markup-heading: #7aa2f7;
+    --color-prettylights-syntax-markup-italic: #c0caf5;
+    --color-prettylights-syntax-markup-bold: #c0caf5;
+    --color-prettylights-syntax-markup-deleted-text: #ffc5d0;
+    --color-prettylights-syntax-markup-deleted-bg: #4b2030;
+    --color-prettylights-syntax-markup-inserted-text: #c8f09c;
+    --color-prettylights-syntax-markup-inserted-bg: #24382b;
+    --color-prettylights-syntax-markup-changed-text: #f4dbb2;
+    --color-prettylights-syntax-markup-changed-bg: #3f3122;
+    --color-prettylights-syntax-markup-ignored-text: #c0caf5;
+    --color-prettylights-syntax-markup-ignored-bg: #283457;
+    --color-prettylights-syntax-meta-diff-range: #bb9af7;
+    --color-prettylights-syntax-sublimelinter-gutter-mark: #3b4261;
+}
+
+/* Shiki syntax highlighting (matches the `tokyo` theme key in utils/markdown.js). */
+html.wa-dark.twicc-tokyo-night .shiki,
+html.wa-dark.twicc-tokyo-night .shiki span {
+    color: var(--shiki-tokyo) !important;
+    font-style: var(--shiki-tokyo-font-style) !important;
+    font-weight: var(--shiki-tokyo-font-weight) !important;
+    text-decoration: var(--shiki-tokyo-text-decoration) !important;
+}
+
+/* Search highlights in Tokyo Night amber. */
+html.wa-dark.twicc-tokyo-night mark.search-highlight {
+    background-color: #e0af68;
+    color: #15161e;
+}

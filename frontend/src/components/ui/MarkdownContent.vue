@@ -581,7 +581,7 @@ async function renderOneBlock(src, env, theme, slashTag, referenceContext, cache
 // mermaidThemeFor). Captured once per render() so the theme used to render and the theme folded into the cache key
 // can never diverge mid-render.
 function mermaidTheme() {
-    return mermaidThemeFor(settingsStore._effectiveColorScheme)
+    return mermaidThemeFor(settingsStore._effectiveColorScheme, settingsStore.colorScheme)
 }
 
 // The cached HTML holds each `<details>` as its source wrote it. What the user

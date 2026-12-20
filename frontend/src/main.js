@@ -48,6 +48,8 @@ import './styles/rail-button.css'
 import './styles/scrollbars.css'
 // Scroll-edge shadows: a zone that can still scroll shows a shadow at that edge (SPA only).
 import './styles/scroll-shadow.css'
+// Tokyo Night dark color scheme overlay (active only when html.twicc-tokyo-night is set).
+import './styles/tokyo-night.css'
 import '@awesome.me/webawesome/dist/components/badge/badge.js'
 import '@awesome.me/webawesome/dist/components/button/button.js'
 import '@awesome.me/webawesome/dist/components/button-group/button-group.js'

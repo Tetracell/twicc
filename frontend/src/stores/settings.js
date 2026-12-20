@@ -167,7 +167,7 @@ const SETTINGS_VALIDATORS = {
     // A stored 'debug' fails here and falls back to the default.
     displayMode: (v) => [DISPLAY_MODE.CONVERSATION, DISPLAY_MODE.SIMPLIFIED, DISPLAY_MODE.NORMAL].includes(v),
     fontSize: (v) => typeof v === 'number' && v >= 12 && v <= 32,
-    colorScheme: (v) => [COLOR_SCHEME.SYSTEM, COLOR_SCHEME.LIGHT, COLOR_SCHEME.DARK].includes(v),
+    colorScheme: (v) => [COLOR_SCHEME.SYSTEM, COLOR_SCHEME.LIGHT, COLOR_SCHEME.DARK, COLOR_SCHEME.TOKYO_NIGHT].includes(v),
     sessionTimeFormat: (v) => [SESSION_TIME_FORMAT.TIME, SESSION_TIME_FORMAT.RELATIVE_SHORT, SESSION_TIME_FORMAT.RELATIVE_NARROW].includes(v),
     titleGenerationEnabled: (v) => typeof v === 'boolean',
     titleAutoApply: (v) => typeof v === 'boolean',
@@ -1250,6 +1250,8 @@ export const useSettingsStore = defineStore('settings', {
                 this._effectiveColorScheme = window.matchMedia('(prefers-color-scheme: dark)').matches
                     ? COLOR_SCHEME.DARK
                     : COLOR_SCHEME.LIGHT
+            } else if (this.colorScheme === COLOR_SCHEME.TOKYO_NIGHT) {
+                this._effectiveColorScheme = COLOR_SCHEME.DARK
             } else {
                 this._effectiveColorScheme = this.colorScheme
             }
@@ -1499,11 +1501,12 @@ export function initSettings() {
     setColorSchemeOnDom(store.colorScheme)
 
     // A change from the settings panel or the palette carries an origin (circle); any other
-    // change fades. A change that leaves the page's scheme the same plays nothing.
-    watch(() => store.colorScheme, () => {
+    // change fades. A change that leaves the page's scheme and variant the same plays nothing.
+    watch(() => store.colorScheme, (next, prev) => {
+        const variantChanged = (next === COLOR_SCHEME.TOKYO_NIGHT) !== (prev === COLOR_SCHEME.TOKYO_NIGHT)
         runSchemeTransition(applyStoreColorScheme, {
             origin: takeNextSchemeOrigin(),
-            animate: effectiveSchemeFor(store.colorScheme) !== store._effectiveColorScheme,
+            animate: effectiveSchemeFor(store.colorScheme) !== store._effectiveColorScheme || variantChanged,
         })
     })
 

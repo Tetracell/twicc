@@ -300,6 +300,7 @@ md.use(
         themes: {
             light: 'github-light',
             dark: 'github-dark',
+            tokyo: 'tokyo-night',
         },
     })
 )

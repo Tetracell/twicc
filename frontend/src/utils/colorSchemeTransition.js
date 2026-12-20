@@ -33,11 +33,12 @@ export function viewportCenter(env = globalThis) {
     return { x: env.innerWidth / 2, y: env.innerHeight / 2 }
 }
 
-/** 'dark' or 'light' for a stored scheme ('system' follows the OS). */
+/** 'dark' or 'light' for a stored scheme ('system' follows the OS; 'tokyo-night' is dark). */
 export function effectiveSchemeFor(mode, env = globalThis) {
     if (mode === COLOR_SCHEME.SYSTEM) {
         return env.matchMedia?.('(prefers-color-scheme: dark)')?.matches ? COLOR_SCHEME.DARK : COLOR_SCHEME.LIGHT
     }
+    if (mode === COLOR_SCHEME.TOKYO_NIGHT) return COLOR_SCHEME.DARK
     return mode
 }
 

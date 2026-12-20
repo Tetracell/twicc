@@ -193,7 +193,7 @@ test('24. entry points: compare with the current scheme, set the origin before t
     assert.ok(handler.includes('originFromElement(event.target)'))
     assert.ok(change.includes('viewportCenter()'))
     const schemeItems = commands.slice(commands.indexOf("id: 'display.color-scheme'"), commands.indexOf("id: 'display.mode'"))
-    assert.equal(count(schemeItems, 'changeColorScheme('), 3, 'the three palette items use it')
+    assert.equal(count(schemeItems, 'changeColorScheme('), 4, 'the four palette items use it')
     assert.ok(!schemeItems.includes('settings.setColorScheme('))
 })
 

@@ -59,11 +59,13 @@ export const DEFAULT_DISPLAY_MODE = DISPLAY_MODE.SIMPLIFIED
  * - system: Follow system preference (prefers-color-scheme)
  * - light: Force light mode
  * - dark: Force dark mode
+ * - tokyo-night: Force dark mode with Tokyo Night palette
  */
 export const COLOR_SCHEME = {
     SYSTEM: 'system',
     LIGHT: 'light',
     DARK: 'dark',
+    TOKYO_NIGHT: 'tokyo-night',
 }
 
 export const DEFAULT_COLOR_SCHEME = COLOR_SCHEME.SYSTEM
