@@ -72,8 +72,6 @@ async def test_a_permission_request_waits_for_the_user(tmp_path, answer, expecte
     await until(lambda: agent._pending_requests)
     (request,) = agent._pending_requests.values()
     assert (request.tool_name, request.tool_input) == ("run_command", {"CommandLine": "ls"})
-    assert await agent.send("too early") is False
-
     assert agent.resolve_pending_request(request.request_id, answer)
     # The fake reports the outcome it received as the turn's error.
     await until(lambda: agent.state == AgentState.DEAD)
@@ -87,6 +85,32 @@ async def test_soft_interrupt_ends_the_turn_and_keeps_the_session(tmp_path):
     assert await agent.soft_interrupt()
     await until(lambda: agent.state == AgentState.USER_TURN)
     assert await agent.send("again")
+    await until(lambda: agent.state == AgentState.USER_TURN)
+    await agent.interrupt_or_kill("manual")
+
+
+@pytest.mark.asyncio
+async def test_a_message_sent_mid_turn_is_queued_and_runs_next(tmp_path):
+    agent, states = await start("wait", tmp_path)
+    assert agent.state == AgentState.ASSISTANT_TURN
+    # Queue a follow-up that will fail with config changes, proving it runs right after the first turn ends.
+    assert await agent.send("config") is True
+    assert len(agent._queued_prompts) == 1
+
+    # End the first turn cleanly; the queued prompt should start immediately without visiting USER_TURN.
+    await agent._connection.peer.notify("session/cancel", {"sessionId": agent.session_id})
+    await until(lambda: agent.state == AgentState.DEAD)
+    assert AgentState.USER_TURN not in states
+    assert agent.error_ui_message["params"]["detail"] == "[]"
+
+
+@pytest.mark.asyncio
+async def test_soft_interrupt_clears_queued_messages(tmp_path):
+    agent, _ = await start("wait", tmp_path)
+    assert await agent.send("queued-1") is True
+    assert len(agent._queued_prompts) == 1
+    assert await agent.soft_interrupt() is True
+    assert len(agent._queued_prompts) == 0
     await until(lambda: agent.state == AgentState.USER_TURN)
     await agent.interrupt_or_kill("manual")
 

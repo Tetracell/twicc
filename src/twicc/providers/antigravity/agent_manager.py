@@ -79,7 +79,9 @@ class AntigravityAgentManager(BaseAgentManager):
         if _has_entries(attachment_plan):
             busy = self._agents.get(session_id)
             # Cheap early refusal: committing files for a message that cannot be sent is wasted.
-            if busy is not None and busy.state not in (AgentState.USER_TURN, AgentState.DEAD):
+            if busy is not None and busy.state not in (
+                AgentState.USER_TURN, AgentState.ASSISTANT_TURN, AgentState.DEAD,
+            ):
                 raise _delivery_error(
                     "Antigravity is still working on the previous message.",
                     "backend.antigravity.turnInProgress",

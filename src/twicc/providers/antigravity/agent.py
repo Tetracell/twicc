@@ -7,6 +7,7 @@ from the transcript by the watcher, like any session started outside TwiCC.
 from __future__ import annotations
 
 import asyncio
+from collections import deque
 import logging
 import time
 import uuid
@@ -40,6 +41,7 @@ class AntigravityAgent(BaseAgent):
         self._first_prompt = first_prompt
         self._turn_task: asyncio.Task | None = None
         self._exit_task: asyncio.Task | None = None
+        self._queued_prompts: deque[str] = deque()
         self._stopping = False
         connection.on_update = self._on_update
         connection.on_permission = self._on_permission
@@ -56,14 +58,19 @@ class AntigravityAgent(BaseAgent):
         await self._begin_turn(text if prompt is None else prompt)
 
     async def send(self, text: str, **kwargs: Any) -> bool:
-        if self.state != AgentState.USER_TURN:
-            return False
-        await self._begin_turn(text)
-        return True
+        if self.state == AgentState.USER_TURN:
+            await self._begin_turn(text)
+            return True
+        if self.state == AgentState.ASSISTANT_TURN and not self._stopping:
+            self._queued_prompts.append(text)
+            return True
+        return False
 
     async def soft_interrupt(self) -> bool:
         if self.state != AgentState.ASSISTANT_TURN:
             return False
+        # Drop queued follow-ups on cancel so stopping a turn doesn't immediately start another.
+        self._queued_prompts.clear()
         try:
             await self._connection.peer.notify("session/cancel", {"sessionId": self.session_id})
         except AcpClosed:
@@ -77,6 +84,7 @@ class AntigravityAgent(BaseAgent):
         if self.state == AgentState.DEAD:
             return
         self._stopping = True
+        self._queued_prompts.clear()
         self._note_kill_reason(reason)
         self._cancel_all_pending_futures()
         turn = self._turn_task
@@ -134,7 +142,12 @@ class AntigravityAgent(BaseAgent):
             # Every stop reason (end of turn, cancelled, refusal, limit) gives the turn back.
             await asyncio.to_thread(sync_conversation_artifacts, self.session_id)
             self.last_activity = time.time()
-            if not self._stopping and self._set_state(AgentState.USER_TURN):
+            if self._stopping:
+                return
+            if self._queued_prompts:
+                await self._begin_turn(self._queued_prompts.popleft())
+                return
+            if self._set_state(AgentState.USER_TURN):
                 await self._notify_state_change()
 
     async def _watch_exit(self) -> None:
@@ -156,6 +169,7 @@ class AntigravityAgent(BaseAgent):
         if self._stopping or self.state == AgentState.DEAD:
             return
         self._stopping = True
+        self._queued_prompts.clear()
         logger.error("Antigravity session %s failed: %s\n%s", self.session_id, error, self._connection.stderr_tail())
         self.error = error
         self.error_ui_message = error_ui_message
