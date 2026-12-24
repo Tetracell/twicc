@@ -24,6 +24,23 @@ CONFIG_TIMEOUT = 30.0
 CONFIG_OPTIONS = (("model", "selected_model"), ("thought_level", "effort"), ("mode", "permission_mode"))
 
 
+def _twicc_mcp_servers(token_session_id: str | None) -> list[dict[str, Any]]:
+    """The ACP HTTP entry for TwiCC's built-in MCP server, or empty when disabled."""
+    if not token_session_id:
+        return []
+    from twicc.mcp import mcp_base_url, mcp_enabled
+    from twicc.mcp.identity import mint_session_token
+
+    if not mcp_enabled():
+        return []
+    return [{
+        "type": "http",
+        "name": "twicc",
+        "url": mcp_base_url(),
+        "headers": [{"name": "Authorization", "value": f"Bearer {mint_session_token(token_session_id)}"}],
+    }]
+
+
 class AcpConnection:
     """Spawn ``agy acp``, then open or load one session on it.
 
@@ -40,7 +57,7 @@ class AcpConnection:
         self._stderr_task: asyncio.Task | None = None
         self._config: dict[str, str] = {}
 
-    async def open(self, cwd: str, session_id: str | None = None) -> str:
+    async def open(self, cwd: str, session_id: str | None = None, *, mcp_session_id: str | None = None) -> str:
         """Start the process and return the id of the new session, or of the loaded ``session_id``."""
         command = await asyncio.to_thread(build_acp_command)
         self.process = await asyncio.create_subprocess_exec(
@@ -56,7 +73,10 @@ class AcpConnection:
         await self.peer.request(
             "initialize", {"protocolVersion": PROTOCOL_VERSION, "clientCapabilities": {}}, timeout=OPEN_TIMEOUT,
         )
-        params: dict[str, Any] = {"cwd": cwd, "mcpServers": []}
+        params: dict[str, Any] = {
+            "cwd": cwd,
+            "mcpServers": _twicc_mcp_servers(mcp_session_id or session_id),
+        }
         if session_id is None:
             result = await self.peer.request("session/new", params, timeout=OPEN_TIMEOUT)
             self._read_config(result)

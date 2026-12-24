@@ -115,7 +115,11 @@ class AntigravityAgentManager(BaseAgentManager):
             raise ValueError("prepared_attachments are only finished by a new session, never by a resume")
         connection = AcpConnection()
         try:
-            conversation_id = await connection.open(cwd, session_id if resume else None)
+            conversation_id = await connection.open(cwd, session_id if resume else None, mcp_session_id=session_id)
+            if not resume:
+                from twicc.mcp.identity import register_draft_alias
+
+                register_draft_alias(session_id, conversation_id)
             launches.remember(conversation_id, cwd)
             first_prompt = None
             if prepared_attachments is not None:

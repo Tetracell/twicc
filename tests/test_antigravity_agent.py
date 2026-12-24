@@ -171,3 +171,66 @@ async def test_the_answer_to_an_approval_reaches_the_manager(monkeypatch):
     assert await handler.dispatch("pending_request_response", message)
     assert await handler.dispatch("pending_request_response", {**message, "decision": "always"})
     assert answers == [("s", "r", "allow")]
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize(("resume", "session_id", "mcp_session_id", "expected_resolved"), [
+    (False, None, "draft-id", "draft-id"),
+    (True, "conversation-1", None, "conversation-1"),
+])
+async def test_open_wires_twicc_mcp_server_with_http_bearer_header(
+    tmp_path, monkeypatch, resume, session_id, mcp_session_id, expected_resolved,
+):
+    from twicc.mcp import mcp_base_url
+    from twicc.mcp.identity import _reset_for_tests, resolve_session_token
+
+    _reset_for_tests()
+    monkeypatch.delenv("TWICC_NO_MCP", raising=False)
+    connection = AcpConnection()
+    opened = await connection.open(str(tmp_path), session_id if resume else None, mcp_session_id=mcp_session_id)
+    agent = AntigravityAgent(opened, "project", str(tmp_path), AgentSettings(), connection=connection)
+    await agent.start("mcp_servers", lambda _agent: asyncio.sleep(0), resume=resume)
+    await until(lambda: agent.state == AgentState.DEAD)
+
+    servers = json.loads(agent.error_ui_message["params"]["detail"])
+    assert len(servers) == 1
+    server = servers[0]
+    assert server["type"] == "http"
+    assert server["name"] == "twicc"
+    assert server["url"] == mcp_base_url()
+    (header,) = server["headers"]
+    assert header["name"] == "Authorization"
+    assert header["value"].startswith("Bearer ")
+    assert resolve_session_token(header["value"].removeprefix("Bearer ")) == expected_resolved
+
+
+@pytest.mark.asyncio
+async def test_open_omits_twicc_mcp_server_when_disabled(tmp_path, monkeypatch):
+    monkeypatch.setenv("TWICC_NO_MCP", "1")
+    connection = AcpConnection()
+    opened = await connection.open(str(tmp_path), mcp_session_id="draft-id")
+    agent = AntigravityAgent(opened, "project", str(tmp_path), AgentSettings(), connection=connection)
+    await agent.start("mcp_servers", lambda _agent: asyncio.sleep(0), resume=False)
+    await until(lambda: agent.state == AgentState.DEAD)
+    assert json.loads(agent.error_ui_message["params"]["detail"]) == []
+
+
+@pytest.mark.django_db(transaction=True)
+def test_the_manager_aliases_the_draft_token_to_the_conversation_id(tmp_path, registered, monkeypatch):
+    run_with_direct_writes(lambda: _verify_draft_alias(tmp_path, monkeypatch))
+
+
+async def _verify_draft_alias(tmp_path, monkeypatch):
+    from twicc.mcp.identity import _reset_for_tests, mint_session_token, resolve_session_token
+
+    _reset_for_tests()
+    monkeypatch.delenv("TWICC_NO_MCP", raising=False)
+    manager = AntigravityAgentManager()
+    settings = get_provider_helpers(Provider.ANTIGRAVITY).resolve_agent_settings(AgentSettings())
+    try:
+        conversation_id = await manager.create_session("draft-mcp", "project", str(tmp_path), "hello", settings)
+        assert conversation_id == "conversation-1"
+        assert resolve_session_token(mint_session_token("draft-mcp")) == "conversation-1"
+    finally:
+        await manager.shutdown()
+        _reset_for_tests()

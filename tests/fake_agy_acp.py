@@ -19,6 +19,8 @@ def receive():
 CONFIG = {"model": "gemini-helium", "thought_level": "high", "mode": "default"}
 # Every value set, in order: the test reads it back with the prompt "config".
 CHANGES = []
+# The mcpServers list passed to session/new or session/load.
+MCP_SERVERS = []
 
 
 def config_options():
@@ -29,10 +31,12 @@ while True:
     message = receive()
     method, request_id = message.get("method"), message.get("id")
     if method == "session/new":
+        MCP_SERVERS[:] = message.get("params", {}).get("mcpServers") or []
         send({"id": request_id, "result": {"sessionId": "conversation-1", "configOptions": config_options()}})
     elif method == "initialize":
         send({"id": request_id, "result": {}})
     elif method == "session/load":
+        MCP_SERVERS[:] = message.get("params", {}).get("mcpServers") or []
         send({"id": request_id, "result": {"configOptions": config_options()}})
     elif method == "session/set_config_option":
         params = message["params"]
@@ -47,6 +51,9 @@ while True:
         stop_reason = "end_turn"
         if text == "config":
             send({"id": request_id, "error": {"code": 1, "message": json.dumps(CHANGES)}})
+            continue
+        if text == "mcp_servers":
+            send({"id": request_id, "error": {"code": 1, "message": json.dumps(MCP_SERVERS)}})
             continue
         if text == "die":
             sys.exit(1)
