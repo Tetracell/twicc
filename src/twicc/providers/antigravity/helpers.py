@@ -24,17 +24,16 @@ from twicc.providers.helpers import AgentSettingCategory, AttachmentPolicy, Base
 if TYPE_CHECKING:
     from twicc.core.models import SessionItem
 
-# Nothing is delivered natively: every attachment is handed over as a file, named in the
-# prompt's attachments list (``providers/antigravity/attachments.py``). ``agy`` advertises image
-# and embedded-context prompt input over ACP; native delivery would need its transcript shape.
+# Images are delivered natively as ACP image content blocks ahead of the manifest text block
+# (``providers/antigravity/attachments.py``); all other kinds stay file-by-path in the manifest.
 ATTACHMENT_POLICY = AttachmentPolicy(
-    native_kinds=frozenset(),
+    native_kinds=frozenset({"image"}),
     pdf_native_max_bytes=None,
     text_native_max_bytes=None,
-    max_native_items=0,
-    max_native_items_1m=0,
-    volume_budget=0,
-    volume_budget_third_party=0,
+    max_native_items=20,
+    max_native_items_1m=20,
+    volume_budget=16 * 1024 * 1024,
+    volume_budget_third_party=16 * 1024 * 1024,
     image_long_edge=2000,
     per_image_base64_limit=None,
     per_image_base64_limit_third_party=None,

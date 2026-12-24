@@ -83,9 +83,10 @@ class TestModel:
 
 
 class TestReadOnlyDefaults:
-    def test_nothing_is_a_command_and_nothing_is_attached_natively(self, helpers):
+    def test_nothing_is_a_command_and_only_images_are_attached_natively(self, helpers):
         assert helpers.is_command_message("/clear") is False
-        assert helpers.get_attachment_policy() is ATTACHMENT_POLICY and not ATTACHMENT_POLICY.native_kinds
+        assert helpers.get_attachment_policy() is ATTACHMENT_POLICY
+        assert ATTACHMENT_POLICY.native_kinds == frozenset({"image"})
 
     def test_answering_a_question_is_refused(self, helpers):
         with pytest.raises(NotImplementedError):

@@ -27,13 +27,19 @@ logger = logging.getLogger(__name__)
 CANCEL_TIMEOUT = 3.0
 CANCELLED_OUTCOME = {"outcome": {"outcome": "cancelled"}}
 
+Prompt = str | list[dict[str, Any]]
+
+
+def _to_prompt_blocks(prompt: Prompt) -> list[dict[str, Any]]:
+    return [{"type": "text", "text": prompt}] if isinstance(prompt, str) else prompt
+
 
 class AntigravityAgent(BaseAgent):
     provider: ClassVar[Provider] = Provider.ANTIGRAVITY
 
     def __init__(
         self, session_id: str, project_id: str, cwd: str, agent_settings, *,
-        connection: AcpConnection, first_prompt: str | None = None,
+        connection: AcpConnection, first_prompt: Prompt | None = None,
     ) -> None:
         super().__init__(session_id, project_id, cwd, agent_settings)
         self._connection = connection
@@ -41,7 +47,7 @@ class AntigravityAgent(BaseAgent):
         self._first_prompt = first_prompt
         self._turn_task: asyncio.Task | None = None
         self._exit_task: asyncio.Task | None = None
-        self._queued_prompts: deque[str] = deque()
+        self._queued_prompts: deque[Prompt] = deque()
         self._stopping = False
         connection.on_update = self._on_update
         connection.on_permission = self._on_permission
@@ -57,7 +63,7 @@ class AntigravityAgent(BaseAgent):
         prompt, self._first_prompt = self._first_prompt, None
         await self._begin_turn(text if prompt is None else prompt)
 
-    async def send(self, text: str, **kwargs: Any) -> bool:
+    async def send(self, text: Prompt, **kwargs: Any) -> bool:
         if self.state == AgentState.USER_TURN:
             await self._begin_turn(text)
             return True
@@ -105,7 +111,7 @@ class AntigravityAgent(BaseAgent):
 
     # ── turns ─────────────────────────────────────────────────────────────
 
-    async def _begin_turn(self, text: str) -> None:
+    async def _begin_turn(self, prompt: Prompt) -> None:
         self.last_activity = time.time()
         try:
             await self._connection.apply_settings(self.session_id, self.agent_settings)
@@ -120,7 +126,7 @@ class AntigravityAgent(BaseAgent):
         # Written before the state says "working": an interrupt can then only follow the prompt.
         try:
             reply = await self._connection.peer.start_request(
-                "session/prompt", {"sessionId": self.session_id, "prompt": [{"type": "text", "text": text}]},
+                "session/prompt", {"sessionId": self.session_id, "prompt": _to_prompt_blocks(prompt)},
             )
         except AcpClosed:
             await self._fail_process_exited()

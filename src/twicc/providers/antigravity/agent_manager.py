@@ -12,7 +12,7 @@ from twicc.core.enums import Provider
 from twicc.core.ui_messages import ui_message, ui_message_text
 from twicc.providers.antigravity import launches
 from twicc.providers.antigravity.agent import AntigravityAgent
-from twicc.providers.antigravity.attachments import prompt_text
+from twicc.providers.antigravity.attachments import prompt_blocks
 from twicc.providers.antigravity.connection import AcpConnection
 
 logger = logging.getLogger(__name__)
@@ -87,7 +87,7 @@ class AntigravityAgentManager(BaseAgentManager):
                     "backend.antigravity.turnInProgress",
                 )
             content = await self._commit_attachment_plan(attachment_plan, session_id=session_id, text=text)
-            text = prompt_text(content)
+            text = prompt_blocks(content)
         async with self._lock:
             self._check_creation_claim(session_id)
             agent = self._agents.get(session_id)
@@ -131,7 +131,7 @@ class AntigravityAgentManager(BaseAgentManager):
                 content = committer.finish_attachments(
                     prepared_attachments, session_id=conversation_id, text=initial_text or "",
                 )
-                first_prompt = prompt_text(content)
+                first_prompt = prompt_blocks(content)
             return AntigravityAgent(
                 conversation_id, project_id, cwd, settings, connection=connection, first_prompt=first_prompt,
             )

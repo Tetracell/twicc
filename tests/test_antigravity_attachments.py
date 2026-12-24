@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import asyncio
+import base64
 import os
 import sys
 from pathlib import Path
@@ -27,7 +28,7 @@ from twicc.core.services.attachments.types import (
 )
 from twicc.providers.antigravity import connection as connection_module
 from twicc.providers.antigravity.agent_manager import AntigravityAgentManager
-from twicc.providers.antigravity.attachments import prompt_text
+from twicc.providers.antigravity.attachments import prompt_blocks, prompt_text
 from twicc.providers.antigravity.bin import AcpCommand
 from twicc.providers.antigravity.compute import AntigravitySessionCompute
 from twicc.providers.helpers import AgentSettings
@@ -67,10 +68,31 @@ def test_the_list_comes_first_then_a_blank_line_then_the_text():
     assert prompt_text(content._replace(user_text="")) == manifest
 
 
-def test_a_native_part_is_refused():
+def test_a_native_part_is_refused_by_prompt_text():
     content = _content("conv")._replace(native_parts=(NativePart("image", "image/png", b"x"),))
     with pytest.raises(SendDeliveryError):
         prompt_text(content)
+
+
+def test_prompt_blocks_places_native_images_before_manifest_text():
+    entries = (ManifestEntry(1, "shot.png", "image", 1, 1, "inline", None),)
+    manifest = AttachmentManifest("conv", None, entries)
+    content = AttachmentContent((NativePart("image", "image/png", b"png-bytes"),), manifest, "check this")
+    blocks = prompt_blocks(content)
+    assert blocks == [
+        {
+            "type": "image",
+            "data": base64.b64encode(b"png-bytes").decode("ascii"),
+            "mimeType": "image/png",
+        },
+        {"type": "text", "text": f"{build_manifest(manifest)}\n\ncheck this"},
+    ]
+
+
+def test_prompt_blocks_refuses_non_image_native_parts():
+    content = _content("conv")._replace(native_parts=(NativePart("PDF", "application/pdf", b"%PDF"),))
+    with pytest.raises(SendDeliveryError):
+        prompt_blocks(content)
 
 
 # ── compute ────────────────────────────────────────────────────────────────
@@ -149,15 +171,15 @@ def test_a_follow_up_commits_then_sends_the_list_with_the_text(commit_spy):
     agent = manager._agents["conv"] = LiveAgent()
     assert _send(manager) is True
     assert commit_spy[:2] == [("prepare", "conv"), ("finish", "conv", "look")]
-    assert agent.sent == [prompt_text(_content("conv"))]
+    assert agent.sent == [prompt_blocks(_content("conv"))]
 
 
-def test_a_busy_session_refuses_before_committing_anything(commit_spy):
+def test_a_busy_session_commits_and_queues_during_assistant_turn(commit_spy):
     manager = AntigravityAgentManager()
-    manager._agents["conv"] = LiveAgent(AgentState.ASSISTANT_TURN)
-    with pytest.raises(SendDeliveryError):
-        _send(manager)
-    assert commit_spy == []
+    agent = manager._agents["conv"] = LiveAgent(AgentState.ASSISTANT_TURN)
+    assert _send(manager) is True
+    assert commit_spy[:2] == [("prepare", "conv"), ("finish", "conv", "look")]
+    assert agent.sent == [prompt_blocks(_content("conv"))]
 
 
 def test_legacy_native_fields_are_still_refused(commit_spy):
@@ -179,6 +201,6 @@ async def test_a_new_session_finishes_its_files_under_the_id_agy_gave(commit_spy
     )
     try:
         assert commit_spy == [("finish", "conversation-1", "look")]
-        assert agent._first_prompt == prompt_text(_content("conversation-1"))
+        assert agent._first_prompt == prompt_blocks(_content("conversation-1"))
     finally:
         await agent._close()
