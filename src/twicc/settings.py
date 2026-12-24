@@ -504,6 +504,10 @@ AUTO_ENABLE_PROVIDERS = os.environ.get("TWICC_AUTO_ENABLE_PROVIDERS", "").strip(
 # (see ``twicc.providers.antigravity.gate``). Set TWICC_ENABLE_ANTIGRAVITY=1 to register it.
 ANTIGRAVITY_ENABLED = os.environ.get("TWICC_ENABLE_ANTIGRAVITY", "").strip().lower() in ("1", "true", "yes")
 
+# Set TWICC_NO_ANTIGRAVITY_PLUGIN=1 to skip ``ensure_twicc_plugin_installed`` at
+# Antigravity orchestrator start (matches ``TWICC_NO_CODEX_PLUGIN``).
+ANTIGRAVITY_PLUGIN_INSTALL_ENABLED = os.environ.get("TWICC_NO_ANTIGRAVITY_PLUGIN", "").strip().lower() not in ("1", "true", "yes")
+
 # Default of the per-device tips toggle (Settings > Tips)
 # Set TWICC_TIPS_DEFAULT_OFF=1 to turn tips OFF for a browser that never chose.
 # An explicit choice (stored in the browser's localStorage) always wins.

@@ -21,6 +21,7 @@ from twicc.providers.antigravity.agent_manager import AntigravityAgentManager
 from twicc.providers.antigravity.helpers import AntigravityHelpers
 from twicc.providers.antigravity.initial_sync import sync_all
 from twicc.providers.antigravity.layout import scan_transcripts
+from twicc.providers.antigravity.plugin_install import ensure_twicc_plugin_installed
 from twicc.providers.antigravity.sessions_watcher import get_watcher
 from twicc.providers.antigravity.usage_task import run_usage_sync
 from twicc.providers.background_compute_task import (
@@ -72,6 +73,7 @@ class AntigravityOrchestrator(BaseOrchestrator):
         self._watcher_task: asyncio.Task | None = None
         self._usage_task: asyncio.Task | None = None
         self._usage_stop_event = asyncio.Event()
+        self._plugin_task: asyncio.Task | None = None
 
     def request_thread_stop(self) -> None:
         self._sync_stop_event.set()
@@ -87,6 +89,7 @@ class AntigravityOrchestrator(BaseOrchestrator):
         self._usage_stop_event.clear()
         interval = AntigravityHelpers.USAGE_SYNC_INTERVAL
         self._usage_task = self._create_task(run_usage_sync(self._usage_stop_event, interval))
+        self._plugin_task = self._create_task(ensure_twicc_plugin_installed())
 
     async def shutdown(self) -> None:
         self._sync_stop_event.set()
@@ -95,6 +98,8 @@ class AntigravityOrchestrator(BaseOrchestrator):
         self.initial_sync_done.set()
         self.compute_done.set()
         self._usage_stop_event.set()
+        if self._plugin_task is not None:
+            await _cancel_task(self._plugin_task, "Antigravity plugin install task")
         if self._usage_task is not None:
             await _cancel_task(self._usage_task, "Antigravity usage sync task")
 
