@@ -86,6 +86,10 @@ export class AntigravityHelpers extends BaseProviderHelpers {
         return false
     }
 
+    getCommandActivationChars() {
+        return ['/']
+    }
+
     tracksUsage() {
         return true
     }
