@@ -18,6 +18,7 @@ import {
     createProjectListComparator,
 } from '../utils/projectActivity.js'
 import { getScopeSessionList, getStableSessionList } from '../utils/sessionLists.js'
+import { updateDirectChildren, visibleChildParent } from '../utils/directChildren.js'
 import { getRootSessions } from '../utils/rootSessions.js'
 import { getUnreadMemos } from '../utils/unreadMemos.js'
 import { getTreeRootWindows } from '../utils/treeRootWindows.js'
@@ -684,6 +685,7 @@ export const useDataStore = defineStore('data', {
         // worktree to its main repository are in. The artifacts list's arrival waits for it.
         projectsLoaded: false,
         sessions: {},       // { id: { id, project_id, provider, last_line, mtime, stale } }
+        directChildrenByParent: new Map(), // parent id → visible direct child ids
         // Projectless sessions (docs/plans/2026-12-05-projectless-sessions-design.md).
         // `root`: the projectless root from `/api/bootstrap/`, fixed for the page life.
         // `trustedFolders`: the session folders whose trust decision is "trusted",
@@ -1198,6 +1200,7 @@ export const useDataStore = defineStore('data', {
         rootSessions: (state) => getRootSessions(state),
         // Memoized `hasUnreadContent(session)`: a timestamp change that does not flip it stops at the memo.
         hasUnreadContentMemo: (state) => (session) => getUnreadMemos(state).unreadContent(session),
+        getDirectChildIds: (state) => (id) => state.directChildrenByParent.get(id),
         getSession: (state) => (id) => state.sessions[id],
         getSessionProvider: (state) => (sessionId) => state.sessions[sessionId]?.provider ?? null,
         getSessionItems: (state) => (sessionId) => state.sessionItems[sessionId] || [],
@@ -1894,10 +1897,16 @@ export const useDataStore = defineStore('data', {
             if (!session?.draft || !isProjectlessSession(session)) return
             session.projectless_folder = folder || null
         },
+        setDraftAutoLeader(sessionId, enabled) {
+            const session = this.sessions[sessionId]
+            if (!session?.draft || !session.project_id || isProjectlessSession(session)) return
+            session.auto_leader = enabled
+            this._saveDraftToIndexedDB(sessionId)
+        },
         /**
          * Put the draft's creation settings on the frame that creates its session
          * (`MessageInput.vue`, `FailedSendBanner.vue`): `layout`, `title` and
-         * `projectless_folder`.
+         * `projectless_folder` or `auto_leader`.
          * No-op for a session that is not a draft.
          * @param {Object} payload - The `send_message` frame, changed in place.
          * @returns {Object} The same payload.
@@ -1910,6 +1919,9 @@ export const useDataStore = defineStore('data', {
             // A projectless draft that joins an existing folder (plan implementation) keeps it on
             // every creation frame, retries included. Without it the server gives a new folder.
             if (session.projectless_folder) payload.projectless_folder = session.projectless_folder
+            if (session.project_id && !isProjectlessSession(session)) {
+                payload.auto_leader = session.auto_leader ?? useSettingsStore().isProjectAutoLeader ?? true
+            }
             return payload
         },
         /**
@@ -1955,6 +1967,9 @@ export const useDataStore = defineStore('data', {
         },
 
         // Sessions
+        _unindexDirectChild(id) {
+            updateDirectChildren(this.directChildrenByParent, id, visibleChildParent(this.sessions[id]), null)
+        },
         addSession(session) {
             this.updateSession(session)
         },
@@ -1962,6 +1977,7 @@ export const useDataStore = defineStore('data', {
             // When lifecycle timestamps change, clean up stale synthetic process states
             // for child agents that predate the new cutoff
             const prev = this.sessions[session.id]
+            const previousChildParent = prev?.spawned_by ? visibleChildParent(prev) : null
             session = mergeSidebarPlacement(prev, session)
             if (prev?.project_id && session.project_id && prev.project_id !== session.project_id) {
                 this.localState.sessionProjectMoves[session.id] = { projectId: session.project_id, at: performance.now() }
@@ -1995,6 +2011,10 @@ export const useDataStore = defineStore('data', {
                 const current = state.sessions[session.id] ||= {}
                 for (const [key, value] of Object.entries(session)) {
                     if (!jsonValuesEqual(current[key], value)) current[key] = value
+                }
+                const nextChildParent = current.spawned_by ? visibleChildParent(current) : null
+                if (previousChildParent !== nextChildParent) {
+                    updateDirectChildren(state.directChildrenByParent, session.id, previousChildParent, nextChildParent)
                 }
             })
             // After the patch: the read the entry may start needs the row.
@@ -2111,6 +2131,7 @@ export const useDataStore = defineStore('data', {
             if (dropsProcessStateOnRemoval(this.processStates, sessionId)) {
                 this._dropProcessState(sessionId)
             }
+            if (this.sessions[sessionId]?.spawned_by) this._unindexDirectChild(sessionId)
             delete this.sessions[sessionId]
             this.removeMruSession(sessionId)
         },
@@ -4060,6 +4081,7 @@ export const useDataStore = defineStore('data', {
 
             for (const sessionId of sessionsToUnload) {
                 this.unloadSession(sessionId)
+                if (this.sessions[sessionId]?.spawned_by) this._unindexDirectChild(sessionId)
                 delete this.sessions[sessionId]
             }
 
@@ -7688,6 +7710,30 @@ export const useDataStore = defineStore('data', {
         },
 
         /**
+         * Permanently delete sessions and their files on the server.
+         * @param {string[]} ids - At most 500 session IDs
+         * @returns {Promise<{deleted: string[], refused: {id: string, reason: string}[]}>}
+         * @throws {Error} If the request fails
+         */
+        async deleteSessions(ids) {
+            const res = await apiFetch('/api/sessions/delete/', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ ids }),
+            })
+            if (!res.ok) {
+                const err = await res.json().catch(() => ({}))
+                throw remoteUiError(err, err.error || `HTTP ${res.status}`)
+            }
+            const result = await res.json()
+            // The broadcast says the same; a socket that is down must not leave deleted rows.
+            for (const id of result.deleted) {
+                if (this.getSession(id)) this.removeSession(id)
+            }
+            return result
+        },
+
+        /**
          * Set the pin mode of a session.
          * @param {string} projectId - The project ID
          * @param {string} sessionId - The session ID
@@ -7947,6 +7993,7 @@ export const useDataStore = defineStore('data', {
                         // with the user's edits). Undefined for legacy drafts → ensureSessionLayout
                         // seeds an empty (single-pane) intention.
                         layout: draft.layout,
+                        auto_leader: typeof draft.auto_leader === 'boolean' ? draft.auto_leader : undefined,
                         // A record written before the list holds one scalar.
                         peerMessageIds: restorePeerMessageIds(draft),
                         ...settings,

@@ -11,6 +11,9 @@
 .session-state-icon--draft {
     color: var(--wa-color-warning-60);
 }
+.session-state-icon--leader {
+    color: var(--wa-color-brand-60);
+}
 .session-state-icon--stale {
     color: var(--wa-color-warning-60);
 }

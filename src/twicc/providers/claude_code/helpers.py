@@ -32,7 +32,7 @@ from twicc.providers.helpers import (
     humanize_identifier,
 )
 
-from twicc.provider_homes import claude_plans_dir
+from twicc.provider_homes import claude_config_dir, claude_plans_dir, claude_projects_dir
 from twicc.providers.message_text import clean_message_text
 from .compute import extract_command, get_message_content, get_message_content_list, strip_markdown
 from .constants import (
@@ -357,6 +357,19 @@ class ClaudeCodeHelpers(BaseProviderHelpers):
         if not session.slug:
             return None
         return claude_plans_dir() / f"{session.slug}.md"
+
+    def session_data_paths(self, session_id: str, file_path: str) -> list[Path]:
+        if "subagents" in Path(file_path).parts:
+            return []  # inside the folder of its session
+        # Every project folder, not only the current one: a moved session can leave a copy behind,
+        # and any copy would be imported again.
+        projects_dir = claude_projects_dir()
+        paths = []
+        if projects_dir.is_dir():
+            for folder in projects_dir.iterdir():
+                paths += [folder / f"{session_id}.jsonl", folder / session_id]
+        home = claude_config_dir().path
+        return paths + [home / name / session_id for name in ("file-history", "session-env", "tasks")]
 
     def session_has_plan(self, session: Session) -> bool:
         """True when ``<claude home>/plans/<slug>.md`` currently exists.

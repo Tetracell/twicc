@@ -38,6 +38,8 @@ import SessionSearchBar from '../list/SessionSearchBar.vue'
 import FetchErrorPanel from '../../ui/FetchErrorPanel.vue'
 import GroupToggle from './GroupToggle.vue'
 import { useCodeCommentsStore } from '../../../stores/codeComments'
+import ChildrenStrip from '../../orchestration/ChildrenStrip.vue'
+import { visibleDirectChild } from '../../../utils/directChildren.js'
 import MessageInput from '../../message/MessageInput.vue'
 import ComposerDropOverlay from '../../message/ComposerDropOverlay.vue'
 import PendingRequestForm from '../../message/PendingRequestForm.vue'
@@ -1921,6 +1923,11 @@ function downloadMarkdownFileLink(candidates) {
     return withMarkdownFilePath(candidates, path => triggerDownload(buildFileLinkDownloadUrl(path, scope)))
 }
 
+provide('resolveChildReportSession', id => {
+    const child = store.getSession(id)
+    return visibleDirectChild(child, props.sessionId) ? child : null
+})
+
 provide('markdownFileLinks', {
     // artifactsDir lets classifyHref route the session's artifact paths
     // (absolute, or relative "artifacts/<session_id>/…") to the Artifacts tab
@@ -2794,6 +2801,11 @@ defineExpose({
                         @request-collapse="collapsePendingRequest"
                     />
                 </Transition>
+                <ChildrenStrip
+                    v-if="!parentSessionId"
+                    :session-id="sessionId"
+                    :project-id="session?.project_id || projectId"
+                />
                 <!-- Message input (main sessions only). Always rendered so prepared text is
                      preserved. Sending is locked while session computation is pending or an
                      answerable request is open; the textarea remains usable. Opening it reduces

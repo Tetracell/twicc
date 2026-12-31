@@ -202,6 +202,32 @@ class TestEnsureCodexHome:
         assert not (homes / ".codex").exists()
 
 
+class TestAntigravityHome:
+    """``agy`` has no home variable: TwiCC reads ``TWICC_ANTIGRAVITY_HOME`` (default ``~/.gemini/antigravity-cli``)."""
+
+    def test_default(self, homes, monkeypatch):
+        monkeypatch.delenv(provider_homes.ANTIGRAVITY_HOME_ENV, raising=False)
+        provider_homes.reset_cache()
+        default = homes / ".gemini" / "antigravity-cli"
+        assert provider_homes.antigravity_home() == ResolvedHome(default, None, "default")
+        assert provider_homes.antigravity_brain_dir() == default / "brain"
+        assert provider_homes.antigravity_summaries_db_path() == default / "conversation_summaries.db"
+
+    def test_configured(self, homes, monkeypatch):
+        monkeypatch.setenv(provider_homes.ANTIGRAVITY_HOME_ENV, "/z")
+        provider_homes.reset_cache()
+        assert provider_homes.antigravity_home() == ResolvedHome(Path("/z"), "/z", "env")
+        assert provider_homes.antigravity_brain_dir() == Path("/z/brain")
+        assert provider_homes.antigravity_summaries_db_path() == Path("/z/conversation_summaries.db")
+
+    @pytest.mark.parametrize("value", ["", "rel/dir", "~/x"])
+    def test_unusable_value_rejected(self, homes, monkeypatch, value):
+        monkeypatch.setenv(provider_homes.ANTIGRAVITY_HOME_ENV, value)
+        provider_homes.reset_cache()
+        with pytest.raises(ProviderHomeConfigError):
+            provider_homes.antigravity_home()
+
+
 class TestSettingsTestIsolation:
     """``settings_test`` must keep every read away from the developer's real homes."""
 
@@ -222,6 +248,9 @@ class TestSettingsTestIsolation:
             provider_homes.claude_projects_dir(),
             provider_homes.claude_plans_dir(),
             provider_homes.codex_sessions_dir(),
+            provider_homes.antigravity_home().path,
+            provider_homes.antigravity_brain_dir(),
+            provider_homes.antigravity_summaries_db_path(),
             provider_homes.claude_global_config_path(),
             claude_auth.credentials_path(),
             claude_trust._config_path(),
@@ -276,3 +305,28 @@ def test_settings_module_imports_no_provider_module():
             imported.append(node.module)
             imported += [f"{node.module}.{alias.name}" for alias in node.names]
     assert not [name for name in imported if name.startswith("twicc.providers")], imported
+
+
+class TestAntigravityLaunch:
+    def test_the_default_store_passes_no_flags_and_no_variable(self, monkeypatch):
+        monkeypatch.delenv(provider_homes.ANTIGRAVITY_HOME_ENV, raising=False)
+        provider_homes.reset_cache()
+        try:
+            assert provider_homes.antigravity_launch_args() == []
+            assert provider_homes.ANTIGRAVITY_HOME_ENV not in provider_homes.provider_env_overlay()
+        finally:
+            monkeypatch.undo()
+            provider_homes.reset_cache()
+
+    def test_a_configured_store_is_split_into_the_two_flags(self, monkeypatch, tmp_path):
+        home = tmp_path / "gemini" / "agy-data"
+        monkeypatch.setenv(provider_homes.ANTIGRAVITY_HOME_ENV, str(home))
+        provider_homes.reset_cache()
+        try:
+            assert provider_homes.antigravity_launch_args() == [
+                "--gemini-dir", str(home.parent), "--app-data-dir", "agy-data",
+            ]
+            assert provider_homes.provider_env_overlay()[provider_homes.ANTIGRAVITY_HOME_ENV] == str(home)
+        finally:
+            monkeypatch.undo()
+            provider_homes.reset_cache()

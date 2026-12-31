@@ -12,7 +12,7 @@ from tests.test_title_automation import OLD, env, session  # noqa: F401
 from twicc.core.models import Session
 from twicc.providers.compute_work import ComputeWorkState
 from twicc.agent.states import AgentState
-from twicc.core.enums import Provider
+from twicc.core.enums import Provider, compiled_in_providers
 from twicc.title_ownership import authorize_final_title_check
 
 
@@ -82,7 +82,7 @@ def test_queued_check_cannot_adopt_a_later_agent(runner, env, session, monkeypat
 
 
 @pytest.mark.django_db(transaction=True)
-@pytest.mark.parametrize("provider", list(Provider))
+@pytest.mark.parametrize("provider", compiled_in_providers())
 def test_final_check_runs_once_after_cleanup_and_ignores_external_requests(
     runner, env, session, monkeypatch, provider,
 ):

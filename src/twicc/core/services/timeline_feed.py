@@ -122,7 +122,7 @@ from django.db.models import BooleanField, Q, QuerySet
 from django.db.models.expressions import RawSQL
 from django.db.models.lookups import In, IsNull
 
-from twicc.core.enums import Provider
+from twicc.core.enums import compiled_in_providers
 from twicc.core.models import Session, TimelineActor, TimelineEvent, TimelineKind
 from twicc.core.query_hints import with_index
 from twicc.core.services.timeline_filters import (
@@ -149,7 +149,6 @@ SESSION_LOOKUP_CHUNK = 500
 
 _INTEGER = re.compile(r"[+-]?\d+")
 _MAX_INTEGER_TEXT = 24
-_PROVIDERS = tuple(provider.value for provider in Provider)
 
 
 class FeedError(ValueError):
@@ -234,7 +233,7 @@ def _parse_filter(params: Mapping[str, str]) -> TimelineFilter:
         view=view,
         families=_keys(params, "families", tuple(FAMILIES)),
         authors=_keys(params, "authors", AUTHORS),
-        providers=_keys(params, "provider", _PROVIDERS),
+        providers=_keys(params, "provider", tuple(provider.value for provider in compiled_in_providers())),
         session_id=(params.get("session") or "").strip() or None,
     )
 

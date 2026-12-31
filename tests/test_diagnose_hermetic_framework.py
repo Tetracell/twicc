@@ -786,7 +786,7 @@ def test_claude_canary_hermetic_effect_is_a_fail():
 
 def test_d12_verdict():
     clean = diag.claude_hermetic_run(_claude_result(text="NONE"))
-    cwd = diag.claude_hermetic_run(_claude_result(text="/tmp/hermetic-llm-1000"))
+    cwd = diag.claude_hermetic_run(_claude_result(text="/tmp/tmp-1000"))
     assert diag.d12_verdict("repo line", "global line", clean, cwd)[0] == diag.PASS
     assert diag.d12_verdict(None, None, None, cwd)[0] == diag.PASS
     leaked = diag.claude_hermetic_run(_claude_result(text="... global line ..."))
@@ -959,7 +959,7 @@ def test_d10_error_result_is_inconclusive():
 
 def test_d12_error_text_never_counts():
     errored = diag.claude_hermetic_run(_claude_result(assistant_error="rate_limit", text="API Error twicc repo line"))
-    cwd = diag.claude_hermetic_run(_claude_result(text="/tmp/hermetic-llm-1000"))
+    cwd = diag.claude_hermetic_run(_claude_result(text="/tmp/tmp-1000"))
     assert diag.d12_verdict("repo line", None, errored, cwd)[0] == diag.INCONCLUSIVE
     assert diag.d12_verdict("repo line", None, diag.claude_hermetic_run(_claude_result(text="NONE")), errored)[0] \
         == diag.INCONCLUSIVE

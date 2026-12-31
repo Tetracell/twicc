@@ -390,6 +390,7 @@ const colorSchemeOptions = computed(() => [
     { value: COLOR_SCHEME.SYSTEM, label: t('settings.general.colorScheme.system') },
     { value: COLOR_SCHEME.LIGHT, label: t('settings.general.colorScheme.light') },
     { value: COLOR_SCHEME.DARK, label: t('settings.general.colorScheme.dark') },
+    { value: COLOR_SCHEME.TOKYO_NIGHT, label: t('settings.general.colorScheme.tokyoNight') },
 ])
 
 // Session time format options for the select
@@ -462,6 +463,7 @@ const notifyOnExtraUsageStart = computed(() => store.shouldNotifyOnExtraUsageSta
 const hideFiveHourUsage = computed(() => store.isFiveHourUsageHidden)
 const maxCachedSessions = computed(() => store.getMaxCachedSessions)
 const autoUnpinOnArchive = computed(() => store.isAutoUnpinOnArchive)
+const projectAutoLeader = computed(() => store.isProjectAutoLeader)
 // Approval timeout rule (spec docs/plans/2026-11-23-approval-timeout-setting-spec.md §3.3).
 // The backend sends both keys with its defaults; the fallback covers the instant before.
 const approvalTimeoutAction = computed(() => store.getApprovalTimeoutAction ?? DEFAULT_APPROVAL_TIMEOUT_ACTION)
@@ -563,6 +565,7 @@ const editorWordWrap = computed(() => store.isEditorWordWrap)
 const usageProviders = computed(() =>
     getRegisteredProviders().filter(
         p => enabledProviders.value.has(p) && getProviderHelpers(p)?.tracksUsage()
+            && getProviderHelpers(p).supportsUsageFiles()
     )
 )
 
@@ -1042,6 +1045,13 @@ function onMaxCachedSessionsChange(event) {
  */
 function onAutoUnpinOnArchiveChange(event) {
     store.setAutoUnpinOnArchive(event.target.checked)
+}
+
+/**
+ * Toggle project auto-leader for new top-level project sessions.
+ */
+function onProjectAutoLeaderChange(event) {
+    store.setProjectAutoLeader(event.target.checked)
 }
 
 function onApprovalTimeoutActionChange(event) {
@@ -2002,6 +2012,16 @@ function onChangelogClose() {
                                 size="small"
                                 class="setting-after-label"
                             >{{ $t('common.status.enabled') }}</wa-switch>
+                        </div>
+                        <div class="setting-group">
+                            <label class="setting-group-label">{{ $t('settings.sessions.projectAutoLeader.label') }} <wa-icon name="cloud" class="synced-icon"></wa-icon></label>
+                            <wa-switch
+                                :checked="projectAutoLeader"
+                                @change="onProjectAutoLeaderChange"
+                                size="small"
+                                class="setting-after-label"
+                            >{{ $t('common.status.enabled') }}</wa-switch>
+                            <span class="setting-group-hint setting-after-label">{{ $t('settings.sessions.projectAutoLeader.hint') }}</span>
                         </div>
                         <div class="setting-group">
                             <label class="setting-group-label">{{ $t('settings.sessions.cache.label', { count: maxCachedSessions }) }}</label>

@@ -47,7 +47,7 @@ def test_errors_carry_a_reason_and_log_one_warning(hermetic_logs):
 @posix_only
 def test_creates_the_directory_with_mode_0700(tmp_path):
     path = hermetic_cwd(base=tmp_path)
-    assert path == (tmp_path / f"hermetic-llm-{os.getuid()}").resolve()
+    assert path == (tmp_path / f"tmp-{os.getuid()}").resolve()
     assert stat.S_IMODE(path.stat().st_mode) == 0o700
 
 
@@ -80,7 +80,7 @@ def test_wrong_mode_is_refused(tmp_path):
 def test_symlink_is_refused(tmp_path):
     target = tmp_path / "elsewhere"
     target.mkdir()
-    (tmp_path / f"hermetic-llm-{os.getuid()}").symlink_to(target)
+    (tmp_path / f"tmp-{os.getuid()}").symlink_to(target)
     with pytest.raises(HermeticConfigError) as info:
         hermetic_cwd(base=tmp_path)
     assert info.value.reason == "cwd" and "symlink" in str(info.value)

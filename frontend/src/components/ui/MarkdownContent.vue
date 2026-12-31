@@ -20,7 +20,8 @@ import TextToSpeechButton from './TextToSpeechButton.vue'
 import ContextMenu from './ContextMenu.vue'
 import { useDisclosureToolbar } from '../../composables/useDisclosureToolbar.js'
 import { hashString } from '../../utils/hash.js'
-import { sessionLinkLocation } from '../../utils/sessionRoute.js'
+import { parseChildReport } from '../../utils/markdownColonBlocks.js'
+import { sessionLinkLocation, sessionRouteLocation } from '../../utils/sessionRoute.js'
 import { isSpaRoute, parseLineSuffix } from '../../utils/fileLinks.js'
 import { isAndroidApp } from '../../utils/androidEnvironment.js'
 import { getAndroidAppClient } from '../../utils/androidAppClient.js'
@@ -38,6 +39,7 @@ import 'github-markdown-css/github-markdown.css'
 import '../../styles/github-markdown-themes.css'
 
 const props = defineProps({
+    childReports: { type: Boolean, default: false },
     inlineContext: { type: Object, default: null },
     summaryContext: { type: Object, default: null },
     // This instance renders the summary itself: it stays visible and its summary button leaves the summary view.
@@ -75,6 +77,16 @@ const emit = defineEmits(['rendered'])
 
 const router = useRouter()
 const settingsStore = useSettingsStore()
+
+const resolveChildReportSession = inject('resolveChildReportSession', null)
+const childReport = computed(() => props.childReports && resolveChildReportSession
+    ? parseChildReport(props.source)
+    : null)
+const childReportRoute = computed(() => {
+    const child = childReport.value && resolveChildReportSession(childReport.value.id)
+    return child ? sessionRouteLocation(child, router.currentRoute.value) : null
+})
+
 
 // Search highlight terms injected from SessionItemsList (empty when no search active)
 const highlightTerms = inject('searchHighlightTerms', ref([]))
@@ -581,7 +593,7 @@ async function renderOneBlock(src, env, theme, slashTag, referenceContext, cache
 // mermaidThemeFor). Captured once per render() so the theme used to render and the theme folded into the cache key
 // can never diverge mid-render.
 function mermaidTheme() {
-    return mermaidThemeFor(settingsStore._effectiveColorScheme)
+    return mermaidThemeFor(settingsStore._effectiveColorScheme, settingsStore.colorScheme)
 }
 
 // The cached HTML holds each `<details>` as its source wrote it. What the user
@@ -1129,7 +1141,9 @@ function handleLinkClick(event) {
             </wa-button-group>
         </div>
         <pre v-if="showRaw && !summaryHidden" class="markdown-raw">{{ source }}</pre>
-        <div
+        <component
+            :is="childReport?.foldable ? 'details' : 'div'"
+            :open="childReport?.foldable || undefined"
             v-show="!showRaw || summaryHidden"
             ref="container"
             class="markdown-body"
@@ -1145,8 +1159,20 @@ function handleLinkClick(event) {
             @wa-show="handleDetailsToggle"
             @wa-hide="handleDetailsToggle"
         >
-            <template v-for="block in blocks" :key="block.key">
-                <template v-if="block.type === 'inline-artifact'">
+            <component
+                v-if="childReport"
+                :is="childReport.foldable ? 'summary' : 'div'"
+                class="md-line md-line-message child-report-header"
+            >
+                {{ $t('session.orchestration.reportFromChild') }}
+                <RouterLink v-if="childReportRoute" :to="childReportRoute" :title="childReport.id" @click.stop>
+                    {{ childReport.title || childReport.id }}
+                </RouterLink>
+                <span v-else :title="childReport.id">{{ childReport.title || childReport.id }}</span>
+            </component>
+            <template v-for="(block, index) in blocks" :key="block.key">
+                <template v-if="childReport && index === 0"></template>
+                <template v-else-if="block.type === 'inline-artifact'">
                     <div v-if="artifactPlacement(block).status === 'invalid'" class="inline-artifact-error" role="status">
                         {{ $t('artifacts.inline.invalid', { error: block.span.error }) }}
                     </div>
@@ -1168,7 +1194,7 @@ function handleLinkClick(event) {
                 </template>
                 <div v-else v-show="!summaryHidden" class="markdown-block" :data-details-scope="block.scope" v-html="block.html"></div>
             </template>
-        </div>
+        </component>
         <ContextMenu
             v-if="linkMenu"
             visible
@@ -1392,6 +1418,14 @@ function handleLinkClick(event) {
     background: none;
     color: inherit;
     font-size: 1em;
+}
+
+.markdown-body summary.child-report-header {
+    cursor: pointer;
+}
+
+.markdown-body .child-report-header a {
+    text-decoration: underline;
 }
 
 /* Collapsible `<details>` block (utils/markdownDetails.js): a wa-details, so the arrow and the

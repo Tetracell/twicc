@@ -6,14 +6,14 @@ import pytest
 from django.db import connection, transaction
 from django.test.utils import CaptureQueriesContext
 
-from twicc.core.enums import ItemKind, Provider
+from twicc.core.enums import ItemKind, Provider, compiled_in_providers
 from twicc.core.models import DailyActivity, Project, Session, SessionItem, WeeklyActivity
 
 pytestmark = pytest.mark.django_db(transaction=True)
 MONDAY = date(2026, 10, 12)
 
 
-@pytest.mark.parametrize('provider', list(Provider))
+@pytest.mark.parametrize('provider', compiled_in_providers())
 @pytest.mark.parametrize('scope', ['p', None])
 def test_week_matches_independent_item_reference(provider, scope):
     assert hasattr(WeeklyActivity, 'recalculate_from_daily'), 'daily-derived weeks are missing'

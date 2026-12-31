@@ -172,6 +172,8 @@ const isDraft = computed(() => session.value?.draft === true)
 const isVirtualDraft = computed(() => isDraft.value && session.value?.virtual === true)
 // A projectless session runs in its own folder, with its folder trust.
 const isProjectless = computed(() => isProjectlessSession(session.value))
+const showAutoLeader = computed(() => isDraft.value && !!session.value?.project_id && !isProjectless.value)
+const autoLeader = computed(() => session.value?.auto_leader ?? settingsStore.isProjectAutoLeader ?? true)
 // A projectless draft has no files yet (its folder is created at the first
 // send): no @ button, no @ trigger, no @ hint in the placeholder.
 const filePathsAvailable = computed(() => !(isProjectless.value && isDraft.value && !session.value?.projectless_folder))
@@ -255,6 +257,7 @@ const messageText = ref('')
 const textareaRef = ref(null)
 const fileInputRef = ref(null)
 const attachButtonId = useId()
+const autoLeaderButtonId = useId()
 const settingsButtonId = useId()
 const textareaAnchorId = useId()
 
@@ -2191,6 +2194,20 @@ defineExpose({ startSelectionCommentSend, selectionCommentSendPending, selection
             </div>
 
             <div class="message-input-actions">
+                <template v-if="showAutoLeader">
+                    <button
+                        :id="autoLeaderButtonId"
+                        type="button"
+                        class="auto-leader-toggle"
+                        :aria-label="$t('composer.autoLeader.label')"
+                        :aria-pressed="autoLeader"
+                        :disabled="isStarting"
+                        @click="store.setDraftAutoLeader(sessionId, !autoLeader)"
+                    >
+                        <wa-icon name="crown" aria-hidden="true"></wa-icon>
+                    </button>
+                    <AppTooltip :for="autoLeaderButtonId">{{ $t('composer.autoLeader.tooltip') }}</AppTooltip>
+                </template>
                 <!-- Settings trigger: a chip (with the summary) + popover -->
                 <div ref="settingsSlotRef" class="settings-button-slot">
                     <wa-button
@@ -2557,6 +2574,40 @@ body.sidebar-toggle-floating .message-input-toolbar {
     .clear-group {
         flex-shrink: 0;
     }
+}
+
+.auto-leader-toggle {
+    display: inline-grid;
+    place-items: center;
+    flex-shrink: 0;
+    inline-size: 2rem;
+    block-size: 2rem;
+    font: inherit;
+    border: 1px solid transparent;
+    border-radius: var(--wa-border-radius-m);
+    background: transparent;
+    color: var(--wa-color-text-quiet);
+    cursor: pointer;
+}
+
+.auto-leader-toggle:hover:not(:disabled) {
+    background: var(--wa-color-neutral-fill-quiet);
+}
+
+.auto-leader-toggle[aria-pressed="true"] {
+    background: var(--wa-color-brand-fill-quiet);
+    color: var(--wa-color-brand-on-quiet);
+    border-color: var(--wa-color-brand-border-quiet);
+}
+
+.auto-leader-toggle:focus-visible {
+    outline: var(--wa-focus-ring);
+    outline-offset: var(--wa-focus-ring-offset);
+}
+
+.auto-leader-toggle:disabled {
+    opacity: 0.5;
+    cursor: not-allowed;
 }
 
 /* "Sending paused" indicator shown in place of the Send button while a pending

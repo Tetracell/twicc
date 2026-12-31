@@ -31,6 +31,7 @@ _HELP_CTX = load_help_context()
 
 
 def create_session_cmd(
+    ctx: typer.Context,
     prompt: str = typer.Argument(
         ...,
         help=(
@@ -195,7 +196,7 @@ def create_session_cmd(
     ),
     mute_on_user_turn: bool = typer.Option(
         False,
-        "--mute-on-user-turn",
+        "--mute-on-user-turn/--no-mute-on-user-turn",
         help=(
             "Suppress this session's finished-working toast, sound, browser "
             "notification, and Apprise user-turn event, and its unread state "
@@ -605,13 +606,18 @@ def create_session_cmd(
     if external_caller.get() is not None:
         from twicc.cli._drop_request.sender_header import prefix_sender_header
         text = prefix_sender_header(text, None, recipient_id="", recipient_spawned_by_id=None)
+    from typer._click.core import ParameterSource
+    mute_on_user_turn_source = ctx.get_parameter_source("mute_on_user_turn")
+    payload_mute_on_user_turn = (
+        None if mute_on_user_turn_source is ParameterSource.DEFAULT else mute_on_user_turn
+    )
     payload = {
         "project_id": resolved_project.project_id,
         "provider": provider,
         "text": text,
         "title": title,
         "hidden": hidden,
-        "mute_on_user_turn": mute_on_user_turn,
+        "mute_on_user_turn": payload_mute_on_user_turn,
         "tree_detached": tree_detached,
         "spawned_by_session_id": spawned_by_session_id,
         "annotations": annotations,

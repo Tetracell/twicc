@@ -32,7 +32,7 @@ const emit = defineEmits(['open-graph'])
 const settingsStore = useSettingsStore()
 const quota = useProviderQuota(() => props.provider)
 const { label, externalLink, fiveHour, sevenDay, extraUsage, periodData, isStale } = quota
-const showCosts = computed(() => settingsStore.areCostsShown)
+const showCosts = computed(() => settingsStore.areCostsShown && quota.hasCosts.value)
 </script>
 
 <template>

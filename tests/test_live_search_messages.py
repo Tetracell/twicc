@@ -7,7 +7,7 @@ import orjson
 import pytest
 
 from twicc.core.content_storage.readers import load_current
-from twicc.core.enums import ItemKind, Provider
+from twicc.core.enums import ItemKind, Provider, compiled_in_providers
 from twicc.core.models import Project, Session, SessionItem, SessionType
 from twicc.providers.helpers import get_provider_helpers
 from twicc.providers.live_sync import LiveSyncLimits
@@ -78,7 +78,7 @@ def run_slice(tmp_path, provider, session_type=SessionType.SESSION, timeline_sin
     return session, result
 
 
-@pytest.mark.parametrize("provider", list(Provider))
+@pytest.mark.parametrize("provider", compiled_in_providers())
 def test_slice_messages_are_what_the_stored_rows_index(tmp_path, provider):
     session, result = run_slice(tmp_path, provider)
     helpers = get_provider_helpers(provider)
@@ -117,7 +117,7 @@ def _timeline(session):
     return events, decisions
 
 
-@pytest.mark.parametrize("provider", list(Provider))
+@pytest.mark.parametrize("provider", compiled_in_providers())
 def test_the_timeline_capture_from_the_slice_equals_the_read_back(tmp_path, monkeypatch, provider):
     from datetime import timedelta
     from twicc.core.services import timeline_messages

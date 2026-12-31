@@ -21,7 +21,7 @@ import { getProviderHelpers, getProviderStore } from '../../providers'
 import { formatDate, formatDuration } from '../../utils/date'
 import { sessionRouteLocation } from '../../utils/sessionRoute'
 import { backgroundShellsRunningPhrase, userTurnBackgroundShellCount } from '../../utils/backgroundWork'
-import { BUCKET_BORDER_COLORS, bucketOfProcessState, countDescendants } from '../../utils/orchestrationView'
+import { BUCKET_BORDER_COLORS, ORCHESTRATION_PROCESS_STATUS, bucketOfProcessState, countDescendants } from '../../utils/orchestrationView'
 import { useSettingsStore } from '../../stores/settings'
 import { SESSION_TREE_CONTEXT } from './orchestrationKeys.js'
 import { useVisibleComputed } from './useVisibleComputed.js'
@@ -44,16 +44,6 @@ const emit = defineEmits(['toggle'])
 const { active, nodesById, timeline, now } = inject(SESSION_TREE_CONTEXT)
 const visibleComputed = useVisibleComputed(active, { seedWhenHidden: true })
 const showCosts = visibleComputed(() => settingsStore.areCostsShown)
-
-// Process-state vocabulary from the topology payload. ``dead`` shows NO icon (a stopped session is the
-// common, expected state). The label stays as the tooltip and accessible name; no text is drawn.
-const PROCESS_STATUS = {
-    starting:            { label: 'session.orchestration.state.starting',        icon: 'hourglass-start', color: 'var(--wa-color-warning-60)' },
-    assistant_turn:      { label: 'session.orchestration.state.assistantTurn',  icon: 'robot',           color: 'var(--wa-color-blue-60)',    pulse: 'work' },
-    awaiting_user_input: { label: 'session.orchestration.state.awaitingInput',  icon: 'hand',            color: 'var(--wa-color-warning-60)', pulse: 'pending' },
-    user_turn:           { label: 'session.orchestration.state.userTurn',       icon: 'check',           color: 'var(--wa-color-success-60)' },
-    dead:                { label: 'session.orchestration.state.stopped',         icon: null,              color: 'var(--wa-color-neutral-50)' },
-}
 
 const nodeData = visibleComputed(() => nodesById.value[props.node.id] ?? null)
 const isCurrent = visibleComputed(() => props.node.id === props.currentSessionId)
@@ -128,7 +118,7 @@ const isWorking = visibleComputed(() => bucket.value === 'working')
 const borderColor = visibleComputed(() => BUCKET_BORDER_COLORS[bucket.value])
 
 const status = visibleComputed(() => {
-    const definition = PROCESS_STATUS[processState.value] ?? PROCESS_STATUS.dead
+    const definition = ORCHESTRATION_PROCESS_STATUS[processState.value] ?? ORCHESTRATION_PROCESS_STATUS.dead
     const base = { ...definition, label: t(definition.label) }
     // A finished turn with a shell the agent left running: terminal icon, same green, breathing.
     const shells = userTurnBackgroundShellCount(nodeData.value?.process)

@@ -38,6 +38,8 @@ Children report to **you**, but they don't have to route everything through you:
 
 Decide the visibility, notification, and permission policy up front. Propagate it to the whole tree. Follow the full policy in `twicc-orchestration`, including the user's override.
 
+Sessions with `mute_children=True`, such as auto-leader project sessions, mute spawned children by default. Pass `--no-mute-on-user-turn` when a child should notify the user.
+
 ## Collect results
 
 - Read children as they report (`send-message parent` lands in your turn) and pull any child anytime with `$TWICC session <id> messages --tail N`.

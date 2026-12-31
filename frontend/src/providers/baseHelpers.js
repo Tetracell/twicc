@@ -234,6 +234,16 @@ export class BaseProviderHelpers {
         return false
     }
 
+    /** Whether the usage payload can be read from or dumped to a file (Settings). */
+    supportsUsageFiles() {
+        return true
+    }
+
+    /** Whether the quota periods carry cost figures. */
+    hasUsageCosts() {
+        return true
+    }
+
     /**
      * External link (provider's own usage dashboard) surfaced in the
      * stale-data tooltip of the sidebar quota block. Returns

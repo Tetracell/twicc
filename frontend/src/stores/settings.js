@@ -116,6 +116,7 @@ export const SETTINGS_SCHEMA = {
     timelineSpeechFinalOnly: null,
     titleSystemPrompt: null,
     autoUnpinOnArchive: null,
+    projectAutoLeader: null,
     // Initial trust decision of a new projectless session folder (human-only).
     projectlessTrustByDefault: null,
     approvalTimeoutAction: null,
@@ -167,7 +168,7 @@ const SETTINGS_VALIDATORS = {
     // A stored 'debug' fails here and falls back to the default.
     displayMode: (v) => [DISPLAY_MODE.CONVERSATION, DISPLAY_MODE.SIMPLIFIED, DISPLAY_MODE.NORMAL].includes(v),
     fontSize: (v) => typeof v === 'number' && v >= 12 && v <= 32,
-    colorScheme: (v) => [COLOR_SCHEME.SYSTEM, COLOR_SCHEME.LIGHT, COLOR_SCHEME.DARK].includes(v),
+    colorScheme: (v) => [COLOR_SCHEME.SYSTEM, COLOR_SCHEME.LIGHT, COLOR_SCHEME.DARK, COLOR_SCHEME.TOKYO_NIGHT].includes(v),
     sessionTimeFormat: (v) => [SESSION_TIME_FORMAT.TIME, SESSION_TIME_FORMAT.RELATIVE_SHORT, SESSION_TIME_FORMAT.RELATIVE_NARROW].includes(v),
     titleGenerationEnabled: (v) => typeof v === 'boolean',
     titleAutoApply: (v) => typeof v === 'boolean',
@@ -185,6 +186,7 @@ const SETTINGS_VALIDATORS = {
     allowAgentArtifactShares: (v) => typeof v === 'boolean',
     maxCachedSessions: (v) => typeof v === 'number' && Number.isInteger(v) && v >= 1 && v <= 50,
     autoUnpinOnArchive: (v) => typeof v === 'boolean',
+    projectAutoLeader: (v) => typeof v === 'boolean',
     projectlessTrustByDefault: (v) => typeof v === 'boolean',
     projectlessInAllProjects: (v) => typeof v === 'boolean',
     approvalTimeoutAction: isApprovalTimeoutAction,
@@ -405,6 +407,7 @@ export const useSettingsStore = defineStore('settings', {
         isFiveHourUsageHidden: (state) => state.hideFiveHourUsage === true,
         getMaxCachedSessions: (state) => state.maxCachedSessions,
         isAutoUnpinOnArchive: (state) => state.autoUnpinOnArchive,
+        isProjectAutoLeader: (state) => state.projectAutoLeader,
         isProjectlessTrustByDefault: (state) => state.projectlessTrustByDefault,
         isProjectlessInAllProjects: (state) => state.projectlessInAllProjects,
         getApprovalTimeoutAction: (state) => state.approvalTimeoutAction,
@@ -688,6 +691,16 @@ export const useSettingsStore = defineStore('settings', {
         setAutoUnpinOnArchive(enabled) {
             if (SETTINGS_VALIDATORS.autoUnpinOnArchive(enabled)) {
                 this.autoUnpinOnArchive = enabled
+            }
+        },
+
+        /**
+         * Set whether new top-level sessions in projects start as orchestration leader.
+         * @param {boolean} enabled
+         */
+        setProjectAutoLeader(enabled) {
+            if (SETTINGS_VALIDATORS.projectAutoLeader(enabled)) {
+                this.projectAutoLeader = enabled
             }
         },
 
@@ -1250,6 +1263,8 @@ export const useSettingsStore = defineStore('settings', {
                 this._effectiveColorScheme = window.matchMedia('(prefers-color-scheme: dark)').matches
                     ? COLOR_SCHEME.DARK
                     : COLOR_SCHEME.LIGHT
+            } else if (this.colorScheme === COLOR_SCHEME.TOKYO_NIGHT) {
+                this._effectiveColorScheme = COLOR_SCHEME.DARK
             } else {
                 this._effectiveColorScheme = this.colorScheme
             }
@@ -1396,6 +1411,7 @@ export function initSettings() {
             extraUsageOnlyWhenNeeded: store.extraUsageOnlyWhenNeeded,
             maxCachedSessions: store.maxCachedSessions,
             autoUnpinOnArchive: store.autoUnpinOnArchive,
+            projectAutoLeader: store.projectAutoLeader,
             projectlessTrustByDefault: store.projectlessTrustByDefault,
             approvalTimeoutAction: store.approvalTimeoutAction,
             approvalTimeoutSeconds: store.approvalTimeoutSeconds,
@@ -1499,11 +1515,12 @@ export function initSettings() {
     setColorSchemeOnDom(store.colorScheme)
 
     // A change from the settings panel or the palette carries an origin (circle); any other
-    // change fades. A change that leaves the page's scheme the same plays nothing.
-    watch(() => store.colorScheme, () => {
+    // change fades. A change that leaves the page's scheme and variant the same plays nothing.
+    watch(() => store.colorScheme, (next, prev) => {
+        const variantChanged = (next === COLOR_SCHEME.TOKYO_NIGHT) !== (prev === COLOR_SCHEME.TOKYO_NIGHT)
         runSchemeTransition(applyStoreColorScheme, {
             origin: takeNextSchemeOrigin(),
-            animate: effectiveSchemeFor(store.colorScheme) !== store._effectiveColorScheme,
+            animate: effectiveSchemeFor(store.colorScheme) !== store._effectiveColorScheme || variantChanged,
         })
     })
 

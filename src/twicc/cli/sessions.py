@@ -132,9 +132,9 @@ def build_filtered_queryset(
         qs = qs.filter(project_id__in=project_scope_ids(project))
 
     if provider is not None:
-        from twicc.core.enums import Provider
+        from twicc.core.enums import compiled_in_providers
 
-        valid = [p.value for p in Provider]
+        valid = [p.value for p in compiled_in_providers()]
         if provider not in valid:
             emit_error(
                 f"Error: invalid --provider '{provider}'. Use one of: "

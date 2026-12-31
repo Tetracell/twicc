@@ -409,6 +409,8 @@ class BaseProviderHelpers:
     # the declarative source of truth read by the loop and by tools that
     # iterate the registry (e.g. the ``twicc usage`` CLI).
     USAGE_SYNC_INTERVAL: ClassVar[int | None] = None
+    # ``False`` when TwiCC has no price for the provider: its quota periods carry no cost.
+    USAGE_HAS_COSTS: ClassVar[bool] = True
 
     # Upstream status page polled by the shared ``providers/statuspage_task``
     # loop (one loop per provider that declares one). ``None`` → no loop.
@@ -499,6 +501,17 @@ class BaseProviderHelpers:
         provider has no plan concept.
         """
         return None
+
+    def session_data_paths(self, session_id: str, file_path: str) -> list[Path]:
+        """Every file and folder holding one session's conversation, for its deletion.
+
+        A provider must list its transcript: a session whose transcript survives is imported
+        again by the next sync.
+        """
+        raise NotImplementedError
+
+    def forget_session_data(self, session_id: str) -> None:
+        """Drop a deleted session from the provider's own indexes (not files)."""
 
     def session_has_plan(self, session: Session) -> bool:
         """Whether the session's plan file currently exists.
@@ -1479,6 +1492,13 @@ class ProviderHelpersRegistry:
             Provider.CLAUDE_CODE: ClaudeCodeHelpers,
             Provider.CODEX: CodexHelpers,
         }
+        # Opt-in: not registered (so never enabled, never shown) until the user asks for it.
+        from twicc.providers.antigravity.gate import is_compiled_in
+
+        if is_compiled_in():
+            from twicc.providers.antigravity.helpers import AntigravityHelpers
+
+            self.PROVIDER_HELPERS[Provider.ANTIGRAVITY] = AntigravityHelpers
         self._helpers: dict[Provider, BaseProviderHelpers] = {
             key: cls() for key, cls in self.PROVIDER_HELPERS.items()
         }

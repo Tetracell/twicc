@@ -164,6 +164,8 @@ test('ToolUseContent: hasSummaryButton is the union of the template branches tha
     assert.deepEqual(producers.sort(), [file, 'components/session/detail/items/claude_code/ThinkingContent.vue', 'components/session/detail/items/codex/Reasoning.vue'].sort())
     const cardImporters = vueFiles(SRC).filter(f => /import (ToolUseContent|ThinkingContent|CodexReasoning|Reasoning) from/.test(read(f)))
     assert.deepEqual(cardImporters.sort(), ['components/session/detail/SessionItem.vue', 'components/session/detail/items/claude_code/ContentList.vue',
+        'components/session/detail/items/antigravity/Message.vue', 'components/session/detail/items/antigravity/Reasoning.vue',
+        'components/session/detail/items/antigravity/ToolUse.vue',
         'components/session/detail/items/codex/Message.vue', 'components/session/detail/items/codex/ToolUse.vue'].sort())
 })
 

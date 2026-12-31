@@ -78,6 +78,26 @@ test('Markdown records the written destinations for linked images, autolinks and
     assert.equal(splitMarkdownBlocks(markdown).env.references.ID.destination, 'https://exämple.org/référence')
 })
 
+test('Markdown normalizes local file:// links to absolute paths and rejects remote or protocol-relative ones', () => {
+    const markdown = [
+        '[doc](file:///home/twicc/projects/taskdash/ARCHITECTURE.md)',
+        '[line](file://localhost/home/twicc/a.md#L10-L20)',
+        '[remote](file://other-host/share/doc.md)',
+        '[proto](file:////evil.example/doc.md)',
+    ].join(' ')
+    const links = parseMarkdownTokens(markdown)
+        .flatMap(token => token.children ?? [])
+        .filter(token => token.type === 'link_open')
+    assert.deepEqual(links.map(token => token.attrGet('href')), [
+        '/home/twicc/projects/taskdash/ARCHITECTURE.md',
+        '/home/twicc/a.md#L10-L20',
+    ])
+    assert.deepEqual(links.map(token => token.meta?.destination), [
+        'file:///home/twicc/projects/taskdash/ARCHITECTURE.md',
+        'file://localhost/home/twicc/a.md#L10-L20',
+    ])
+})
+
 test('superseded highlighter stops before another block and retains complete output', async t => {
     const held = deferred()
     const h = harness(t, { render: text => text === 'held' ? held.promise : `<p>${text}</p>` })

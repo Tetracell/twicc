@@ -105,7 +105,7 @@ const insertTextAtCursor = inject('insertTextAtCursor', null)
 const { readOnly, wordWrap, lineNumbers } = toRefs(props)
 const cmExtensions = useCodeMirrorExtensions(
     { readOnly, wordWrap, lineNumbers },
-    { initialTheme: settingsStore.getEffectiveColorScheme, initialFontSize: settingsStore.getFontSize },
+    { initialTheme: settingsStore.colorScheme === 'tokyo-night' ? 'tokyo-night' : settingsStore.getEffectiveColorScheme, initialFontSize: settingsStore.getFontSize },
 )
 
 const commentCompartment = new Compartment()

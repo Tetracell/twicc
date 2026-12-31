@@ -337,6 +337,36 @@ async def session_rows(request):
     return JsonResponse({"sessions": await sync_to_async(read)()})
 
 
+async def delete_sessions(request):
+    """POST /api/sessions/delete/ - Permanently delete sessions and their files.
+
+    Body: ``{"ids": [...]}``, 1 to ``SESSION_ROWS_MAX_IDS`` session ids. Returns
+    ``{"deleted": [...], "refused": [{"id": ..., "reason": ...}]}``.
+    """
+    from twicc.core.services import session_delete
+
+    if request.method != "POST":
+        return HttpResponseNotAllowed(["POST"])
+    try:
+        data = orjson.loads(request.body)
+    except orjson.JSONDecodeError:
+        return JsonResponse(ui_error("Invalid JSON", 'backend.request.invalid_json'), status=400)
+    ids = data.get("ids") if isinstance(data, dict) else None
+    if (not isinstance(ids, list) or not 0 < len(ids) <= SESSION_ROWS_MAX_IDS
+            or not all(isinstance(session_id, str) and session_id for session_id in ids)):
+        return JsonResponse(
+            ui_error(f"'ids' must be a list of 1 to {SESSION_ROWS_MAX_IDS} session IDs",
+                     'backend.sessions.ids_required', {"maximum": SESSION_ROWS_MAX_IDS}),
+            status=400,
+        )
+    # Shielded: a client that goes away must not leave files removed and rows kept.
+    deleted, refused = await asyncio.shield(session_delete.delete_sessions(list(dict.fromkeys(ids))))
+    return JsonResponse({
+        "deleted": deleted,
+        "refused": [{"id": refusal.session_id, "reason": refusal.reason} for refusal in refused],
+    })
+
+
 async def session_plan_content(request, session_id):
     """GET /api/sessions/<session_id>/plan/ — the session's plan markdown.
 

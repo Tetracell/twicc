@@ -12,13 +12,20 @@ let currentColorScheme = storedSettings.colorScheme || storedSettings.themeMode 
 
 function applyColorScheme() {
     let isDark
+    const isTokyoNight = currentColorScheme === 'tokyo-night'
     if (currentColorScheme === 'system') {
         isDark = window.matchMedia('(prefers-color-scheme: dark)').matches
     } else {
-        isDark = currentColorScheme === 'dark'
+        isDark = currentColorScheme === 'dark' || isTokyoNight
     }
     document.documentElement.classList.toggle('wa-dark', isDark)
+    document.documentElement.classList.toggle('twicc-tokyo-night', isTokyoNight)
     document.documentElement.dataset.colorScheme = isDark ? 'dark' : 'light'
+}
+
+/** True when the Tokyo Night dark palette is active. */
+export function isTokyoNightActive() {
+    return currentColorScheme === 'tokyo-night'
 }
 
 // The Web Awesome theme, palette and accent are fixed (not a user choice).

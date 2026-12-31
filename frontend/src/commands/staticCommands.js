@@ -547,6 +547,7 @@ export function initStaticCommands(router) {
         [COLOR_SCHEME.SYSTEM]: 'navigation.commands.schemeSystem',
         [COLOR_SCHEME.LIGHT]: 'navigation.commands.schemeLight',
         [COLOR_SCHEME.DARK]: 'navigation.commands.schemeDark',
+        [COLOR_SCHEME.TOKYO_NIGHT]: 'navigation.commands.schemeTokyoNight',
     }
 
     // ── Commands ──────────────────────────────────────────────────────────
@@ -1171,6 +1172,7 @@ export function initStaticCommands(router) {
                 { id: COLOR_SCHEME.SYSTEM, label: i18n.global.t(COLOR_SCHEME_LABELS[COLOR_SCHEME.SYSTEM]), action: () => changeColorScheme(COLOR_SCHEME.SYSTEM), active: settings.colorScheme === COLOR_SCHEME.SYSTEM },
                 { id: COLOR_SCHEME.LIGHT, label: i18n.global.t(COLOR_SCHEME_LABELS[COLOR_SCHEME.LIGHT]), action: () => changeColorScheme(COLOR_SCHEME.LIGHT), active: settings.colorScheme === COLOR_SCHEME.LIGHT },
                 { id: COLOR_SCHEME.DARK, label: i18n.global.t(COLOR_SCHEME_LABELS[COLOR_SCHEME.DARK]), action: () => changeColorScheme(COLOR_SCHEME.DARK), active: settings.colorScheme === COLOR_SCHEME.DARK },
+                { id: COLOR_SCHEME.TOKYO_NIGHT, label: i18n.global.t(COLOR_SCHEME_LABELS[COLOR_SCHEME.TOKYO_NIGHT]), action: () => changeColorScheme(COLOR_SCHEME.TOKYO_NIGHT), active: settings.colorScheme === COLOR_SCHEME.TOKYO_NIGHT },
             ],
         },
         {

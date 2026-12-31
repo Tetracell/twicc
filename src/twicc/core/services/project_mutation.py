@@ -133,14 +133,14 @@ def clean_project_agent_defaults(default_provider, default_agent_settings):
     Each argument is validated independently — callers updating only one field
     pass ``None`` for the other.
     """
-    from twicc.core.enums import Provider
+    from twicc.core.enums import compiled_in_providers
     from twicc.providers.helpers import (
         AGENT_SETTINGS_HIDDEN_FROM_FRONTEND,
         AgentSettings,
         get_provider_helpers,
     )
 
-    valid_providers = {p.value for p in Provider}
+    valid_providers = {p.value for p in compiled_in_providers()}
 
     clean_provider = None
     if default_provider is not None:

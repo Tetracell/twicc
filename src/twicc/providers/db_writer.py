@@ -3081,28 +3081,12 @@ async def _process_thread_message(msg, *, prepared=None) -> None:
         elif isinstance(msg, MarkSessionsStalePayload):
             await run_compute_sync(_apply_mark_sessions_stale_payload, msg)
         elif isinstance(msg, DeleteSessionsPayload):
-            from twicc.core.services.session_update import broadcast_session_row
-            from twicc.core.services.session_visibility import broadcast_session_removed
-
             sidebar_updates: list[str] = []
             visible_deletions: list[str] = []
             deleted_ids = await run_compute_sync(
                 _apply_delete_sessions_payload, msg, sidebar_updates=sidebar_updates, visible_deletions=visible_deletions,
             )
-            try:
-                if deleted_ids:
-                    from twicc import search
-
-                    if search.is_initialized():
-                        for session_id in deleted_ids:
-                            await asyncio.to_thread(search.delete_session_documents, session_id)
-                        await asyncio.to_thread(search.commit)
-            finally:
-                # The DB change is committed even if search cleanup fails.
-                for session_id in visible_deletions:
-                    await broadcast_session_removed(session_id)
-                for session_id in sidebar_updates:
-                    await broadcast_session_row(session_id)
+            await publish_deleted_sessions(deleted_ids, visible_deletions, sidebar_updates)
         elif isinstance(msg, UpdateProjectMetadataPayload):
             await run_compute_sync(_apply_update_project_metadata_payload, msg)
         elif isinstance(msg, ResolveProjectGitRootsPayload):
@@ -3371,6 +3355,29 @@ def _apply_delete_sessions_payload(
         if visible_deletions is not None:
             transaction.on_commit(lambda: visible_deletions.extend(sorted(s.session_id for s in before_sessions if not s.hidden)))
     return sorted(ids)
+
+
+async def publish_deleted_sessions(
+    deleted_ids: list[str], visible_deletions: list[str], sidebar_updates: list[str],
+) -> None:
+    """Clean the search index and tell the clients, after a committed session deletion."""
+    from twicc.core.services.session_update import broadcast_session_row
+    from twicc.core.services.session_visibility import broadcast_session_removed
+
+    try:
+        if deleted_ids:
+            from twicc import search
+
+            if search.is_initialized():
+                for session_id in deleted_ids:
+                    await asyncio.to_thread(search.delete_session_documents, session_id)
+                await asyncio.to_thread(search.commit)
+    finally:
+        # The DB change is committed even if search cleanup fails.
+        for session_id in visible_deletions:
+            await broadcast_session_removed(session_id)
+        for session_id in sidebar_updates:
+            await broadcast_session_row(session_id)
 
 
 def _apply_update_project_metadata_payload(payload: UpdateProjectMetadataPayload) -> None:

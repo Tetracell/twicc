@@ -44,10 +44,13 @@ export function sourceHasOwnTheme(source) {
 
 // The native mermaid theme for TwiCC's effective color scheme. The redux
 // themes are neutral; their `-color` variants keep subgraph backgrounds
-// visible in both modes.
-export function mermaidThemeFor(colorScheme) {
+// visible in both modes. Tokyo Night uses a custom dark themeVariables block.
+export function mermaidThemeFor(colorScheme, variant = '') {
+    if (variant === 'tokyo-night' || colorScheme === 'tokyo-night') return 'tokyo-night'
     return colorScheme === 'dark' ? 'redux-dark-color' : 'redux-color'
 }
+
+const TOKYO_NIGHT_MERMAID_INIT = `%%{init: {'theme': 'dark', 'themeVariables': {'darkMode': true, 'background': '#1a1b26', 'primaryColor': '#24283b', 'primaryTextColor': '#c0caf5', 'primaryBorderColor': '#7aa2f7', 'lineColor': '#7aa2f7', 'secondaryColor': '#292e42', 'secondaryTextColor': '#c0caf5', 'secondaryBorderColor': '#bb9af7', 'tertiaryColor': '#1f2335', 'tertiaryTextColor': '#a9b1d6', 'tertiaryBorderColor': '#3b4261', 'noteBkgColor': '#292e42', 'noteTextColor': '#c0caf5', 'noteBorderColor': '#e0af68'}}}%%\n`
 
 // Make a mermaid source render with the given native theme (see
 // mermaidThemeFor) by injecting an %%{init: {'theme': ...}}%% directive. The
@@ -58,7 +61,9 @@ export function mermaidThemeFor(colorScheme) {
 // after it; otherwise it is prepended.
 export function applyMermaidTheme(source, theme) {
     if (sourceHasOwnTheme(source)) return source
-    const directive = `%%{init: {'theme': '${theme}'}}%%\n`
+    const directive = theme === 'tokyo-night'
+        ? TOKYO_NIGHT_MERMAID_INIT
+        : `%%{init: {'theme': '${theme}'}}%%\n`
     const fm = source.match(/^\s*---\r?\n[\s\S]*?\r?\n---[ \t]*\r?\n?/)
     if (fm) return source.slice(0, fm[0].length) + directive + source.slice(fm[0].length)
     return directive + source

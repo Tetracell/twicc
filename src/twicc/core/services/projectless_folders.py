@@ -48,6 +48,8 @@ logger = logging.getLogger(__name__)
 
 TRUST_BY_DEFAULT_SETTING = "projectlessTrustByDefault"
 
+# The providers that keep a trust entry of their own, which TwiCC writes. Antigravity has none:
+# TwiCC enforces trust for it only through the permission modes it offers.
 _PROJECTION_FLAGS = {
     Provider.CLAUDE_CODE: "projected_claude",
     Provider.CODEX: "projected_codex",
@@ -222,9 +224,11 @@ async def ensure_folder_projected(path: str, provider: Provider) -> None:
     one row read. Never raises: a failed write is logged and leaves the flag
     false, so the next start tries again.
     """
+    flag = _PROJECTION_FLAGS.get(Provider(provider))
+    if flag is None:
+        return
     try:
         require_session_folder(path)
-        flag = _PROJECTION_FLAGS[Provider(provider)]
         if await ProjectlessFolder.objects.filter(path=path, **{flag: True}).aexists():
             return
         async with _projection_lock(path):

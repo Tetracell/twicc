@@ -59,11 +59,13 @@ export const DEFAULT_DISPLAY_MODE = DISPLAY_MODE.SIMPLIFIED
  * - system: Follow system preference (prefers-color-scheme)
  * - light: Force light mode
  * - dark: Force dark mode
+ * - tokyo-night: Force dark mode with Tokyo Night palette
  */
 export const COLOR_SCHEME = {
     SYSTEM: 'system',
     LIGHT: 'light',
     DARK: 'dark',
+    TOKYO_NIGHT: 'tokyo-night',
 }
 
 export const DEFAULT_COLOR_SCHEME = COLOR_SCHEME.SYSTEM
@@ -167,6 +169,7 @@ export const PROCESS_STATE_COLORS = {
 export const PROVIDER = {
     CLAUDE_CODE: 'claude_code',
     CODEX: 'codex',
+    ANTIGRAVITY: 'antigravity',
 }
 
 /**
@@ -180,7 +183,7 @@ export const SYNCED_SETTINGS_KEYS = new Set([
     'defaultProvider', 'defaultLayoutId', 'disabledProviders', 'orchestrationDisabledProviders',
     'titleGenerationEnabled', 'titleAutoApply', 'titleAutoUpdate',
     'summaryModel', 'timelineSummaryEnabled', 'timelineSpeechFinalOnly',
-    'titleSuggestionModel', 'titleSystemPrompt', 'autoUnpinOnArchive',
+    'titleSuggestionModel', 'titleSystemPrompt', 'autoUnpinOnArchive', 'projectAutoLeader',
     'approvalTimeoutAction', 'approvalTimeoutSeconds',
     'worktreeDirectoryTemplate',
     'terminalUseTmux', 'terminalTmuxConfigPath',

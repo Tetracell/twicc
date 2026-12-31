@@ -19,6 +19,7 @@ import { deriveFileRoots, getWorktreeParent } from '../../utils/projectRoots'
 import { useSplitDividerDragFlag } from '../../composables/useSplitDividerDragFlag'
 import { useUploadsStore } from '../../stores/uploads'
 import { createDirRefresher } from '../../utils/uploads/tree'
+import { mergeTreeIntoNode } from '../../utils/fileTreeMerge'
 
 const emit = defineEmits(['navigate'])
 
@@ -614,6 +615,129 @@ onBeforeUnmount(() => {
     if (artifactFlushTimer) clearTimeout(artifactFlushTimer)
 })
 
+// ─── Live polling (project & session Files views) ───────────────────────────
+// Keep the Files view up to date when files or folders are created/removed on
+// disk (by an agent, terminal, editor, etc.) without requiring a manual page
+// refresh. The Artifacts tab already gets instant push updates via
+// ArtifactsWatcher, so it is excluded here.
+//
+// Polling is a self-rescheduling 5s loop (matches GitPanel.vue) that only
+// runs while the panel is visible and the browser tab is not hidden. Each tick
+// merges the fetched tree in place so open/expanded lazy-loaded directories,
+// the active file selection, and any open preview stay intact.
+
+const FILES_POLL_INTERVAL_MS = 5000
+
+const shouldPollFiles = computed(() =>
+    started.value &&
+    props.active &&
+    !props.lazyRoot &&
+    !props.artifactBookmarkSessionId &&
+    !!directory.value &&
+    !!resolvedApiPrefix.value &&
+    !loading.value
+)
+
+let filesPollTimer = null
+let filesPollInFlight = false
+let filesPanelKeepAliveHidden = false
+
+function filesPollAllowed() {
+    return shouldPollFiles.value && !document.hidden && !filesPanelKeepAliveHidden
+}
+
+function cancelFilesPoll() {
+    if (filesPollTimer !== null) {
+        clearTimeout(filesPollTimer)
+        filesPollTimer = null
+    }
+}
+
+function armFilesPoll() {
+    cancelFilesPoll()
+    if (!filesPollAllowed() || filesPollInFlight) return
+    filesPollTimer = setTimeout(runFilesPollTick, FILES_POLL_INTERVAL_MS)
+}
+
+async function pollTreeInPlace() {
+    const dirPath = directory.value
+    const prefix = resolvedApiPrefix.value
+    if (!prefix || !dirPath || !tree.value || loading.value) return
+    try {
+        const res = await apiFetch(
+            `${prefix}/directory-tree/?path=${encodeURIComponent(dirPath)}${optionsQuery()}`
+        )
+        if (!res.ok) return
+        const data = await res.json()
+        // Bail out if the user switched directories or started a full reload while in flight.
+        if (directory.value !== dirPath || resolvedApiPrefix.value !== prefix || !tree.value || loading.value) return
+        const nextIsGit = !!data.is_git
+        if (isGit.value !== nextIsGit) isGit.value = nextIsGit
+        mergeTreeIntoNode(tree.value, data)
+    } catch {
+        // Best-effort: leave the existing tree in place on failure.
+    }
+}
+
+async function runFilesPollTick() {
+    filesPollTimer = null
+    if (!filesPollAllowed()) return
+    filesPollInFlight = true
+    try {
+        await pollTreeInPlace()
+    } finally {
+        filesPollInFlight = false
+    }
+    armFilesPoll()
+}
+
+function catchUpFilesPoll() {
+    if (!filesPollAllowed() || filesPollInFlight) return
+    filesPollInFlight = true
+    pollTreeInPlace().finally(() => {
+        filesPollInFlight = false
+        armFilesPoll()
+    })
+}
+
+watch(shouldPollFiles, (active, wasActive) => {
+    if (active) {
+        if (!wasActive && !filesPollInFlight) {
+            armFilesPoll()
+        }
+    } else {
+        cancelFilesPoll()
+    }
+})
+
+// Catch up immediately when returning to a Files tab that was already started.
+watch(
+    () => props.active,
+    (active, wasActive) => {
+        if (active && !wasActive && started.value && tree.value && !loading.value) {
+            catchUpFilesPoll()
+        }
+    },
+)
+
+function handleFilesVisibilityChange() {
+    if (document.hidden) {
+        cancelFilesPoll()
+    } else {
+        catchUpFilesPoll()
+    }
+}
+
+onMounted(() => {
+    document.addEventListener('visibilitychange', handleFilesVisibilityChange)
+    armFilesPoll()
+})
+
+onBeforeUnmount(() => {
+    cancelFilesPoll()
+    document.removeEventListener('visibilitychange', handleFilesVisibilityChange)
+})
+
 // ─── Refresh on upload completion (spec §6.10) ──────────────────────────────
 
 // On every completed upload (from any panel, tab or device), refresh in place
@@ -924,11 +1048,15 @@ const keepAliveHidden = ref(false)
 
 onDeactivated(() => {
     keepAliveHidden.value = true
+    filesPanelKeepAliveHidden = true
+    cancelFilesPoll()
 })
 
 onActivated(() => {
+    filesPanelKeepAliveHidden = false
     // Ensure reparented nodes are in the right container after KeepAlive reactivation
     nextTick(() => reparentNodes(isMobile.value))
+    catchUpFilesPoll()
 
     // wa-split-panel's internal state gets desynchronized from the HTML attribute
     // during KeepAlive transitions. Vue updates the attribute but the web component

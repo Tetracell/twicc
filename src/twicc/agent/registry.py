@@ -46,9 +46,15 @@ class AgentManagerRegistry:
     }
 
     def __init__(self) -> None:
-        self._managers: dict[Provider, BaseAgentManager] = {
-            key: cls() for key, cls in self.PROVIDER_MANAGERS.items()
-        }
+        managers = dict(self.PROVIDER_MANAGERS)
+        # Opt-in provider: absent (so never enabled) until the user asks for it.
+        from twicc.providers.antigravity.gate import is_compiled_in
+
+        if is_compiled_in():
+            from twicc.providers.antigravity.agent_manager import AntigravityAgentManager
+
+            managers[Provider.ANTIGRAVITY] = AntigravityAgentManager
+        self._managers: dict[Provider, BaseAgentManager] = {key: cls() for key, cls in managers.items()}
 
     # ------------------------------------------------------------------
     # Direct provider access

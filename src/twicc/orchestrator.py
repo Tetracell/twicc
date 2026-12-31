@@ -189,6 +189,13 @@ class OrchestratorRegistry:
             Provider.CLAUDE_CODE: ClaudeCodeOrchestrator,
             Provider.CODEX: CodexOrchestrator,
         }
+        # Opt-in provider: absent (so never started) until the user asks for it.
+        from twicc.providers.antigravity.gate import is_compiled_in
+
+        if is_compiled_in():
+            from twicc.providers.antigravity.orchestrator import AntigravityOrchestrator
+
+            self.PROVIDER_ORCHESTRATORS[Provider.ANTIGRAVITY] = AntigravityOrchestrator
         from twicc.providers.compute_work import ComputeWorkState
 
         self.compute_work = ComputeWorkState()

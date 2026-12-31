@@ -39,6 +39,7 @@ GENERIC_KEY_DESCRIPTIONS: dict[str, str] = {
     ),
     "titleSystemPrompt": "System prompt used to generate titles ('{text}' = the message); unset restores the default.",
     "autoUnpinOnArchive": "Unpin a session automatically when it is archived.",
+    "projectAutoLeader": "Start new visible project-bound top-level sessions as leader with auto-muted spawned children.",
     "worktreeDirectoryTemplate": "Template for the base dir of new git worktrees; placeholders {git_root} {project_name} {project_basedir} (empty = none).",
     "terminalUseTmux": "Wrap terminal sessions in tmux by default.",
     "terminalTmuxConfigPath": "Path to a custom tmux config for terminal sessions (empty = default).",
@@ -63,7 +64,7 @@ class ValueParseError(ValueError):
 
 
 def _provider_prefixed(key: str) -> bool:
-    return key.startswith(("claudeCode", "codex"))
+    return key.startswith(("claudeCode", "codex", "antigravity"))
 
 
 def classify_key(key: str) -> str:
@@ -117,7 +118,7 @@ def format_settable_keys_help() -> str:
     lines += [
         "",
         ("Other keys are read/written through their own commands: provider keys "
-        "(claudeCode*/codex*, defaultProvider, disabledProviders, "
+        "(claudeCode*/codex*/antigravity*, defaultProvider, disabledProviders, "
         "orchestrationDisabledProviders) via `twicc settings provider`; "
         "notification keys (externalNotificationTargets) via "
         "`twicc settings notifications`."),

@@ -194,8 +194,9 @@ around the call), the probes report "inconclusive", the refresh sites report no 
 Both providers always disclose the working directory path to the model, and read instruction files from it and from its
 parents. The path and the directory must therefore carry no information.
 
-- Location: `<tempfile.gettempdir()>/hermetic-llm-<uid>` (`os.getuid()`). The name is deliberately generic: it must not
-  contain "twicc", and the directory must not be under the TwiCC data directory (whose default path, `~/.twicc`,
+- Location: `<tempfile.gettempdir()>/tmp-<uid>` (`os.getuid()`). The name is deliberately generic: it must not
+  contain a word a model could take for a project name (the first name, `hermetic-llm-<uid>`, showed up in session titles
+  such as "Familiarisation avec le projet hermetic-llm", 2026-12-20), and it must not contain "twicc", and the directory must not be under the TwiCC data directory (whose default path, `~/.twicc`,
   contains the product name).
 - `hermetic_cwd()` creates it with mode `0700` if missing, then verifies on every use that it is a real directory (the
   check uses `os.lstat` on the directory and compares `os.path.realpath` results, so a symlinked temporary directory such
@@ -205,7 +206,7 @@ parents. The path and the directory must therefore carry no information.
   there is a signal, not litter.
 - The chosen path is logged once at `INFO`. A temporary-directory path that contains "twicc" (case-insensitive) is
   refused with `reason="cwd"`, because the path is shown to the model and must not carry the product name.
-- If another user already created `<tmp>/hermetic-llm-<uid>` (a squatting attempt under a shared `/tmp`: the sticky
+- If another user already created `<tmp>/tmp-<uid>` (a squatting attempt under a shared `/tmp`: the sticky
   bit stops the owner of the call from removing it), the ownership check fails permanently for that `TMPDIR`; the error
   message says to set `TMPDIR` to a private directory. No fallback to a different name is attempted.
 - Nothing is ever written there by the calls: the sandbox is read-only and no tool exists. The diagnostic verifies that

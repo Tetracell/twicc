@@ -6,7 +6,7 @@ import pytest
 from twicc.providers.codex import hermetic as mod
 from twicc.providers.hermetic import HermeticGuardViolation
 
-CWD = Path("/tmp/hermetic-llm-1000")
+CWD = Path("/tmp/tmp-1000")
 HOME = Path("/home/u/.codex")
 
 

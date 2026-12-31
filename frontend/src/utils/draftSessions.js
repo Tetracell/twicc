@@ -6,6 +6,7 @@ export function serializeDraftSession(session) {
         draft: true, projectId: session.project_id, title: session.title,
         provider: session.provider, layout: session.layout,
         peerMessageIds: session.peerMessageIds,
+        auto_leader: session.auto_leader,
     }
     for (const key of ['selected_model', 'permission_mode', 'effort', 'thinking_enabled', 'claude_in_chrome', 'fast_mode', 'context_max']) record[key] = session[key] ?? null
     return JSON.parse(JSON.stringify(record))

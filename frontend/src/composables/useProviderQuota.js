@@ -108,6 +108,7 @@ export function useProviderQuota(provider) {
     const externalLink = computed(() => helpers.value?.getUsageExternalLink() ?? null)
 
     const quotaComputed = computed(() => store.value?.usage?.computed ?? null)
+    const hasCosts = computed(() => helpers.value?.hasUsageCosts() ?? false)
 
     const fiveHour = computed(() => settingsStore.isFiveHourUsageHidden ? null : quotaComputed.value?.fiveHour ?? null)
     const sevenDay = computed(() => quotaComputed.value?.sevenDay ?? null)
@@ -247,6 +248,7 @@ export function useProviderQuota(provider) {
         label,
         externalLink,
         quotaComputed,
+        hasCosts,
         fiveHour,
         sevenDay,
         fiveHourCost,

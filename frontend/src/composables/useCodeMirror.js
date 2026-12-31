@@ -7,7 +7,7 @@ import { i18n } from '../i18n/index.js'
 import { watch } from 'vue'
 import { Compartment, EditorState } from '@codemirror/state'
 import { EditorView, keymap, lineNumbers, highlightActiveLine, highlightActiveLineGutter, dropCursor, rectangularSelection, crosshairCursor } from '@codemirror/view'
-import { codeFolding, foldEffect, foldedRanges, unfoldEffect, foldGutter, indentOnInput, bracketMatching, indentUnit } from '@codemirror/language'
+import { codeFolding, foldEffect, foldedRanges, unfoldEffect, foldGutter, indentOnInput, bracketMatching, indentUnit, HighlightStyle, syntaxHighlighting } from '@codemirror/language'
 import { closeBrackets, closeBracketsKeymap } from '@codemirror/autocomplete'
 import { indentWithTab } from '@codemirror/commands'
 import { search, searchKeymap, highlightSelectionMatches, openSearchPanel, closeSearchPanel, searchPanelOpen, getSearchQuery, setSearchQuery } from '@codemirror/search'
@@ -220,14 +220,59 @@ export async function resolveLanguage(filePath, languageOverride) {
 
 // ─── c) Theme extension ──────────────────────────────────────────────────────
 
+const TOKYO_NIGHT_HIGHLIGHT_STYLE = HighlightStyle.define([
+    { tag: [tags.comment, tags.meta], color: '#565f89', fontStyle: 'italic' },
+    { tag: [tags.keyword, tags.operatorKeyword, tags.modifier, tags.controlKeyword], color: '#bb9af7' },
+    { tag: [tags.operator, tags.punctuation, tags.separator, tags.bracket], color: '#89ddff' },
+    { tag: [tags.string, tags.special(tags.string)], color: '#9ece6a' },
+    { tag: [tags.regexp, tags.escape], color: '#b4f9f8' },
+    { tag: [tags.number, tags.bool, tags.null, tags.atom], color: '#ff9e64' },
+    { tag: [tags.variableName, tags.definition(tags.variableName)], color: '#c0caf5' },
+    { tag: [tags.local(tags.variableName)], color: '#c0caf5' },
+    { tag: [tags.function(tags.variableName), tags.function(tags.propertyName)], color: '#7aa2f7' },
+    { tag: [tags.typeName, tags.className, tags.namespace], color: '#2ac3de' },
+    { tag: [tags.propertyName, tags.attributeName], color: '#73daca' },
+    { tag: [tags.tagName], color: '#f7768e' },
+    { tag: [tags.heading], color: '#7aa2f7', fontWeight: 'bold' },
+    { tag: [tags.strong], fontWeight: 'bold' },
+    { tag: [tags.emphasis], fontStyle: 'italic' },
+    { tag: [tags.link, tags.url], color: '#73daca', textDecoration: 'underline' },
+    { tag: [tags.inserted], color: '#9ece6a' },
+    { tag: [tags.deleted], color: '#f7768e' },
+    { tag: [tags.changed], color: '#e0af68' },
+    { tag: [tags.invalid], color: '#f7768e', textDecoration: 'underline' },
+])
+
+function createTokyoNightExtension() {
+    const bg = getSurfaceColor()
+    const selBg = getSelectionColor()
+    const theme = EditorView.theme({
+        '&': { color: '#c0caf5', backgroundColor: bg },
+        '.cm-content': { caretColor: '#c0caf5' },
+        '.cm-cursor, .cm-dropCursor': { borderLeftColor: '#c0caf5' },
+        '&.cm-focused > .cm-scroller > .cm-selectionLayer .cm-selectionBackground, .cm-selectionBackground, .cm-content ::selection': {
+            backgroundColor: selBg,
+        },
+        '.cm-selectionMatch': { backgroundColor: selBg },
+        '.cm-activeLine': { backgroundColor: '#202437' },
+        '.cm-activeLineGutter': { backgroundColor: '#202437', color: '#a9b1d6' },
+        '.cm-gutters': { backgroundColor: bg, color: '#3b4261', borderRight: '1px solid #292e42' },
+        '.cm-foldPlaceholder': { backgroundColor: '#24283b', border: '1px solid #3b4261', color: '#7aa2f7' },
+        '&.cm-focused .cm-matchingBracket': { backgroundColor: '#33467c', outline: '1px solid #7aa2f7' },
+    }, { dark: true })
+    return [theme, syntaxHighlighting(TOKYO_NIGHT_HIGHLIGHT_STYLE)]
+}
+
 /**
- * Create a CodeMirror extension array for the given theme.
+ * Create a CodeMirror theme extension for light, dark, or tokyo-night mode.
  * In dark mode, adds a background color override to match the app's surface color.
  *
- * @param {boolean} isDark - True for dark theme, false for light
+ * @param {'light'|'dark'|'tokyo-night'|boolean} theme - Theme name or boolean (isDark)
  * @returns {import('@codemirror/state').Extension[]}
  */
-export function createThemeExtension(isDark) {
+export function createThemeExtension(theme) {
+    if (theme === 'tokyo-night') return createTokyoNightExtension()
+    const isDark = theme === 'dark' || theme === true
     const selBg = getSelectionColor()
     // The GitHub themes colour removed diff lines, but leave added ones plain.
     const styles = [{ tag: tags.inserted, color: isDark ? '#7ee787' : '#22863a' }]
@@ -433,7 +478,7 @@ export function useCodeMirrorExtensions(options, { initialTheme = false, initial
             preparePlaceholder: state => state.facet(EditorState.phrases),
         })]),
         languageCompartment.of([]),  // populated async after view creation
-        themeCompartment.of(createThemeExtension(initialTheme === 'dark' || initialTheme === true)),
+        themeCompartment.of(createThemeExtension(initialTheme)),
         fontSizeCompartment.of(createFontSizeExtension(initialFontSize)),
         readOnlyCompartment.of(isReadOnly()
             ? [EditorState.readOnly.of(true), EditorView.editable.of(false), EditorView.contentAttributes.of({ tabindex: '0' })]
@@ -481,7 +526,7 @@ export function useCodeMirrorExtensions(options, { initialTheme = false, initial
                 dispatch(languageCompartment, value ?? [])
                 break
             case 'theme':
-                dispatch(themeCompartment, createThemeExtension(value === 'dark'))
+                dispatch(themeCompartment, createThemeExtension(value))
                 break
             case 'fontSize':
                 dispatch(fontSizeCompartment, createFontSizeExtension(value))
@@ -601,7 +646,7 @@ export function useSettingsWatcher(getView, cmExtensions, overrides = {}) {
 
         if (!overrides.theme) {
             stops.push(watch(
-                () => settingsStore.getEffectiveColorScheme,
+                () => settingsStore.colorScheme === 'tokyo-night' ? 'tokyo-night' : settingsStore.getEffectiveColorScheme,
                 (theme) => {
                     const view = getView()
                     if (view) cmExtensions.reconfigure(view, 'theme', theme)

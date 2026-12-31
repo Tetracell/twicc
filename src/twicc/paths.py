@@ -54,13 +54,15 @@ DEFAULT_DATA_DIR = Path.home() / ".twicc"
 
 # The provider home variables TwiCC honours — the providers' OFFICIAL names, no
 # ``TWICC_`` alias, so the very same variable reaches the CLI, the SDK, a
-# terminal user and any script unchanged. ``.env``-exclusive: an inherited value
+# terminal user and any script unchanged. The exception is Antigravity: ``agy``
+# has no home variable (only flags), so TwiCC owns one. ``.env``-exclusive: an inherited value
 # for a key the file does not define is dropped by :func:`ensure_env_loaded`.
 # Resolution lives in :mod:`twicc.provider_homes`.
 PROVIDER_HOME_KEYS: tuple[str, ...] = (
     "CLAUDE_CONFIG_DIR",
     "CLAUDE_SECURESTORAGE_CONFIG_DIR",
     "CODEX_HOME",
+    "TWICC_ANTIGRAVITY_HOME",
 )
 
 # The OpenRouter API key used by text-to-speech.
