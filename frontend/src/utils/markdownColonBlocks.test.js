@@ -2,7 +2,7 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import MarkdownIt from 'markdown-it'
 
-import { installColonBlocks } from './markdownColonBlocks.js'
+import { installColonBlocks, parseChildReport } from './markdownColonBlocks.js'
 import { formatAsyncQuestionMessage } from './asyncQuestions.js'
 
 function makeMd() {
@@ -42,6 +42,17 @@ test('renders the label as inline markdown', () => {
     const md = makeMd()
     const html = md.render('::: comment on `src/a.py` line 3\n> x\n:::')
     assert.match(html, /<div class="md-container-label">comment on <code>src\/a\.py<\/code> line 3<\/div>/)
+})
+
+test('the auto-leader kickoff is a closed disclosure with its Markdown body intact', () => {
+    const md = makeMd()
+    const kickoff = '::: twicc-leader\nLoad the `twicc-orchestration` skill.\n:::'
+    const source = kickoff + '\nFirst user request'
+    const html = md.render(source)
+    assert.match(html, /^<details class="md-container md-container-twicc-leader"><summary class="md-container-label">twicc-leader<\/summary>/)
+    assert.match(html, /<p>Load the <code>twicc-orchestration<\/code> skill\.<\/p>\s*<\/details><p>First user request<\/p>/)
+    assert.deepEqual(topLevelBlocks(md, source), [kickoff, 'First user request'])
+    assert.doesNotMatch(md.render(':: twicc-leader'), /<details/)
 })
 
 test('keeps a fence inside the container a fence', () => {
@@ -211,4 +222,20 @@ test('a TwiCC notice header renders as a notice line block', () => {
     const md = makeMd()
     const html = md.render(':: notice from TwiCC: background shell(s) still running\n\nbody')
     assert.match(html, /<div class="md-line md-line-notice">notice from TwiCC: background shell\(s\) still running<\/div>/)
+})
+
+test('child reports recognize the exact sender header and unescape server titles', () => {
+    const id = '01a2b68e-9604-7e20-b96c-ad3bfc872ed3'
+    const header = ':: message from your spawned session `' + id + '`'
+    assert.deepEqual(parseChildReport(header), { id, title: undefined, foldable: false })
+    assert.deepEqual(parseChildReport(header + ' ("**Worker \\[A\\] \\***")\n\nDone.'), {
+        id, title: 'Worker [A] *', foldable: false,
+    })
+    assert.equal(parseChildReport(header + '\n\n' + 'x'.repeat(800)).foldable, true)
+    assert.equal(parseChildReport(header + '\n\n' + Array(8).fill('line').join('\n')).foldable, true)
+    assert.equal(parseChildReport(header + '\n\n' + Array(7).fill('line').join('\n') + '\n').foldable, false)
+    assert.equal(parseChildReport(header.replace('spawned', 'parent')), null)
+    assert.equal(parseChildReport('> ' + header), null)
+    assert.equal(parseChildReport(header + ' an unrelated suffix'), null)
+    assert.equal(parseChildReport(header.replace(id, '../external/path')), null)
 })

@@ -16,6 +16,14 @@ export const BUCKET_COLORS = {
     stopped: 'var(--wa-color-neutral-50)',
 }
 // The card border: a stopped node is neutral at reduced opacity (fainter than the summary's grey).
+export const ORCHESTRATION_PROCESS_STATUS = {
+    starting:            { label: 'session.orchestration.state.starting',        icon: 'hourglass-start', color: 'var(--wa-color-warning-60)' },
+    assistant_turn:      { label: 'session.orchestration.state.assistantTurn',  icon: 'robot',           color: 'var(--wa-color-blue-60)',    pulse: 'work' },
+    awaiting_user_input: { label: 'session.orchestration.state.awaitingInput',  icon: 'hand',            color: 'var(--wa-color-warning-60)', pulse: 'pending' },
+    user_turn:           { label: 'session.orchestration.state.userTurn',       icon: 'check',           color: 'var(--wa-color-success-60)' },
+    dead:                { label: 'session.orchestration.state.stopped',         icon: null,              color: 'var(--wa-color-neutral-50)' },
+}
+
 export const BUCKET_BORDER_COLORS = {
     ...BUCKET_COLORS,
     stopped: 'color-mix(in oklab, var(--wa-color-neutral-50) 40%, transparent)',

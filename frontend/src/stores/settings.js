@@ -116,6 +116,7 @@ export const SETTINGS_SCHEMA = {
     timelineSpeechFinalOnly: null,
     titleSystemPrompt: null,
     autoUnpinOnArchive: null,
+    projectAutoLeader: null,
     // Initial trust decision of a new projectless session folder (human-only).
     projectlessTrustByDefault: null,
     approvalTimeoutAction: null,
@@ -185,6 +186,7 @@ const SETTINGS_VALIDATORS = {
     allowAgentArtifactShares: (v) => typeof v === 'boolean',
     maxCachedSessions: (v) => typeof v === 'number' && Number.isInteger(v) && v >= 1 && v <= 50,
     autoUnpinOnArchive: (v) => typeof v === 'boolean',
+    projectAutoLeader: (v) => typeof v === 'boolean',
     projectlessTrustByDefault: (v) => typeof v === 'boolean',
     projectlessInAllProjects: (v) => typeof v === 'boolean',
     approvalTimeoutAction: isApprovalTimeoutAction,
@@ -405,6 +407,7 @@ export const useSettingsStore = defineStore('settings', {
         isFiveHourUsageHidden: (state) => state.hideFiveHourUsage === true,
         getMaxCachedSessions: (state) => state.maxCachedSessions,
         isAutoUnpinOnArchive: (state) => state.autoUnpinOnArchive,
+        isProjectAutoLeader: (state) => state.projectAutoLeader,
         isProjectlessTrustByDefault: (state) => state.projectlessTrustByDefault,
         isProjectlessInAllProjects: (state) => state.projectlessInAllProjects,
         getApprovalTimeoutAction: (state) => state.approvalTimeoutAction,
@@ -688,6 +691,16 @@ export const useSettingsStore = defineStore('settings', {
         setAutoUnpinOnArchive(enabled) {
             if (SETTINGS_VALIDATORS.autoUnpinOnArchive(enabled)) {
                 this.autoUnpinOnArchive = enabled
+            }
+        },
+
+        /**
+         * Set whether new top-level sessions in projects start as orchestration leader.
+         * @param {boolean} enabled
+         */
+        setProjectAutoLeader(enabled) {
+            if (SETTINGS_VALIDATORS.projectAutoLeader(enabled)) {
+                this.projectAutoLeader = enabled
             }
         },
 
@@ -1398,6 +1411,7 @@ export function initSettings() {
             extraUsageOnlyWhenNeeded: store.extraUsageOnlyWhenNeeded,
             maxCachedSessions: store.maxCachedSessions,
             autoUnpinOnArchive: store.autoUnpinOnArchive,
+            projectAutoLeader: store.projectAutoLeader,
             projectlessTrustByDefault: store.projectlessTrustByDefault,
             approvalTimeoutAction: store.approvalTimeoutAction,
             approvalTimeoutSeconds: store.approvalTimeoutSeconds,

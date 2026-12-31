@@ -914,6 +914,10 @@ function handleMenuSelect(event) {
                 <AppTooltip deferred :hoist="!!idPrefix" v-if="!session.archived && session.draft && !processState" :for="rowId('session-draft')">{{ $t('session.status.draft') }}</AppTooltip>
                 <wa-icon v-if="session.stale" :id="rowId('session-stale')" name="circle-xmark" :label="$t('session.status.filesDeletedLabel')" class="session-state-icon session-state-icon--stale"></wa-icon>
                 <AppTooltip deferred :hoist="!!idPrefix" v-if="session.stale" :for="rowId('session-stale')">{{ $t('session.status.filesDeletedTooltip') }}</AppTooltip>
+                <template v-if="session.annotations?.mode === 'leader'">
+                    <wa-icon :id="rowId('session-leader')" name="crown" :label="$t('session.leaderBadge.tooltip')" class="session-state-icon session-state-icon--leader"></wa-icon>
+                    <AppTooltip deferred :hoist="!!idPrefix" :for="rowId('session-leader')">{{ $t('session.leaderBadge.tooltip') }}</AppTooltip>
+                </template>
                 <ProviderIcon v-if="showProviderIcon && providerIcon" :provider="session.provider" :colored="false" class="provider-icon" />
                 <wa-icon
                     v-if="showWorktreeIcon"

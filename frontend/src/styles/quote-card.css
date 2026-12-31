@@ -121,6 +121,15 @@
     color: color-mix(in oklab, var(--quote-c) 55%, white);
 }
 
+.markdown-body details.md-container-twicc-leader {
+    margin: 0.5em 0;
+    padding: 0.4em 0.75em;
+}
+.markdown-body details.md-container-twicc-leader > summary {
+    margin-bottom: 0;
+    cursor: pointer;
+}
+
 /* A `::` line: a banner that carries a sentence, so a quiet card, no rail. */
 .markdown-body .md-line {
     margin: 0 0 0.75em;

@@ -1324,12 +1324,14 @@ export function useWebSocket() {
                     store.areProjectSessionsFetched(msg.session.project_id)
                     || store.areAllProjectsSessionsFetched
                     || isProjectInFetchedWorkspace(msg.session.project_id, store)
+                    || (msg.session.spawned_by && !msg.session.hidden && store.getSession(msg.session.spawned_by))
                 ) {
                     // Session not yet in store but sessions for this project have been
                     // fetched — add it (new session or missed earlier update). The
                     // workspace check covers the case where the user is browsing a
                     // workspace and the cascade in loadSessions hasn't yet marked the
                     // session's project (e.g. project auto-added after the load).
+                    // A loaded parent also needs its visible direct child across project filters.
                     store.addSession(msg.session)
                 } else {
                     store.noteIgnoredSessionDetailPlacement(msg.session)

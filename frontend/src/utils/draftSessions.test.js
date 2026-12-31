@@ -33,6 +33,12 @@ test('the writer stores null for an agent setting the draft does not have', () =
     assert.equal(stored.context_max, null)
 })
 
+test('the writer preserves explicit auto-leader choices and omits an unset override', () => {
+    assert.equal(serializeDraftSession({ ...draft(), auto_leader: false }).auto_leader, false)
+    assert.equal(serializeDraftSession({ ...draft(), auto_leader: true }).auto_leader, true)
+    assert.equal('auto_leader' in serializeDraftSession(draft()), false)
+})
+
 test('the writer field list includes the peer message links', () => {
     const session = draft()
     const stored = JSON.parse(JSON.stringify(serializeDraftSession(session)))

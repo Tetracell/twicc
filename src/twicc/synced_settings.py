@@ -91,6 +91,9 @@ _GENERIC_SYNCED_SETTINGS_DEFAULTS: dict = {
         "{text}"
     ),
     "autoUnpinOnArchive": True,
+    # Start new visible project-bound top-level sessions as leader (with
+    # auto-muted spawned children).
+    "projectAutoLeader": True,
     # Template for the base directory of new git worktrees, resolved per project
     # on the frontend. Supported placeholders: ``{git_root}`` (the project's git
     # root), ``{project_name}`` (its name, or its directory leaf when unnamed),

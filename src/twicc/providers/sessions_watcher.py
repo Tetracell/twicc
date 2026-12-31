@@ -1017,6 +1017,7 @@ class BaseSessionsWatcher:
             transaction.on_commit(lambda: pop_pending_session_attributes(session_id))
             kwargs["hidden"] = pending.hidden
             kwargs["mute_on_user_turn"] = pending.mute_on_user_turn
+            kwargs["mute_children"] = pending.mute_children
             kwargs["tree_detached"] = pending.tree_detached
             if pending.spawned_by_id is not None:
                 kwargs["spawned_by_id"] = pending.spawned_by_id

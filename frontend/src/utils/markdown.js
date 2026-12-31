@@ -23,6 +23,19 @@ const md = MarkdownItAsync({
 // (e.g. "example.py" or "config.json" would become clickable links).
 md.linkify.set({ fuzzyLink: false, fuzzyEmail: false, fuzzyIP: false })
 
+// Convert local `file:///path` (and `file://localhost/path`) markdown links into
+// plain absolute `/path` links before markdown-it runs validateLink, which
+// rejects `file:` URLs and leaves the raw `[label](file:///...)` text behind.
+// MarkdownContent's annotateFileLinksIn then routes them to the Files tab.
+// Remote hosts (`file://host/...`) and protocol-relative forms (`file:////...`)
+// are left untouched so validateLink continues to reject them.
+const LOCAL_FILE_URL_RE = /^file:\/\/(?:localhost)?(\/(?!\/).*)$/i
+const defaultNormalizeLink = md.normalizeLink.bind(md)
+md.normalizeLink = function (url) {
+    const match = typeof url === 'string' ? url.match(LOCAL_FILE_URL_RE) : null
+    return defaultNormalizeLink(match ? match[1] : url)
+}
+
 // Open absolute links in a new tab for safety and UX (content stays in place).
 // Relative links (e.g. /projects) stay in the same tab for SPA navigation.
 const defaultLinkOpenRender = md.renderer.rules.link_open || function (tokens, idx, options, env, self) {

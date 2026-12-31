@@ -1580,6 +1580,8 @@ class WSConsumer(KeptConnectionConsumerMixin, AsyncJsonWebsocketConsumer):
                     "projectless_folder": content.get("projectless_folder"),
                     **agent_settings_kwargs_from_frontend_payload(content),
                 }
+                if isinstance(content.get("auto_leader"), bool):
+                    payload["auto_leader"] = content["auto_leader"]
 
                 result = await create_session_from_payload(
                     payload, admission=admission, validated_attachment_refs=attachment_refs,

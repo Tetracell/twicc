@@ -183,7 +183,7 @@ export const SYNCED_SETTINGS_KEYS = new Set([
     'defaultProvider', 'defaultLayoutId', 'disabledProviders', 'orchestrationDisabledProviders',
     'titleGenerationEnabled', 'titleAutoApply', 'titleAutoUpdate',
     'summaryModel', 'timelineSummaryEnabled', 'timelineSpeechFinalOnly',
-    'titleSuggestionModel', 'titleSystemPrompt', 'autoUnpinOnArchive',
+    'titleSuggestionModel', 'titleSystemPrompt', 'autoUnpinOnArchive', 'projectAutoLeader',
     'approvalTimeoutAction', 'approvalTimeoutSeconds',
     'worktreeDirectoryTemplate',
     'terminalUseTmux', 'terminalTmuxConfigPath',

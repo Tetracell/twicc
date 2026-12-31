@@ -535,6 +535,9 @@ class Session(models.Model):
     # the sticky `unread_only` filter in `views._get_sessions_page`, never by
     # a write path. This is TwiCC UI behavior, not an AgentSettings field.
     mute_on_user_turn = models.BooleanField(default=False)
+    # Automatically mute sessions spawned by this session (propagated to
+    # descendants unless explicitly overridden with mute_on_user_turn=False).
+    mute_children = models.BooleanField(default=False)
     # Detach the session from its spawner for the sidebar and archive cascade.
     tree_detached = models.BooleanField(default=False)
     # A manual sidebar parent takes precedence over the normal spawn placement.

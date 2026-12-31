@@ -613,6 +613,16 @@ defineExpose({
             ></wa-icon>
             <AppTooltip v-if="!session.archived && session.draft && !processState" :for="`session-header-${sessionId}-draft-icon`">{{ $t('session.status.draft') }}</AppTooltip>
 
+            <template v-if="session.annotations?.mode === 'leader'">
+                <wa-icon
+                    :id="`session-header-${sessionId}-leader-icon`"
+                    name="crown"
+                    :label="$t('session.leaderBadge.tooltip')"
+                    class="session-state-icon session-state-icon--leader"
+                ></wa-icon>
+                <AppTooltip :for="`session-header-${sessionId}-leader-icon`">{{ $t('session.leaderBadge.tooltip') }}</AppTooltip>
+            </template>
+
             <!-- Worktree marker: only when the session's project is a git worktree.
                  Its tooltip restates that the session runs in a worktree and embeds the same
                  worktree badge shown on the project row (parent repo + branch icon + worktree folder). -->

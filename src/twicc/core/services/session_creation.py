@@ -55,7 +55,13 @@ from twicc.providers.helpers import AgentSettings, get_provider_helpers
 from twicc.providers.state import (
     ProviderDisabledError,
     ensure_provider_running,
+    get_orchestration_providers,
 )
+from twicc.synced_settings import read_synced_settings
+from twicc.workspaces import read_workspaces
+
+
+_DISPATCH_PROJECTS_PER_WORKSPACE = 20
 
 
 class SessionCreationError(NamedTuple):
@@ -200,7 +206,8 @@ async def _create_session_from_payload(
     images = payload.get("images") or []
     documents = payload.get("documents") or []
     hidden = bool(payload.get("hidden", False))
-    mute_on_user_turn = payload.get("mute_on_user_turn") is True
+    raw_mute_on_user_turn = payload.get("mute_on_user_turn")
+    raw_mute_children = payload.get("mute_children")
     tree_detached = payload.get("tree_detached") is True
     spawned_by_session_id = payload.get("spawned_by_session_id")  # str | None
     annotations = payload.get("annotations", {})
@@ -371,19 +378,21 @@ async def _create_session_from_payload(
     # normal top-level session spawns its first child, initialize its own
     # spawn_root to itself so the whole tree can be queried by one indexed FK.
     spawn_root_session_id = None
+    spawner_mute_children = False
     if spawned_by_session_id is not None:
-        spawn_root_session_id = await run_under_db_write_lock(
+        resolved_spawn = await run_under_db_write_lock(
             lambda: sync_to_async(_resolve_or_initialize_spawn_root_session_id)(
                 spawned_by_session_id
             )
         )
-        if spawn_root_session_id is None:
+        if resolved_spawn is None:
             return SessionCreationResult(False, None, None, None, [
                 SessionCreationError(
                     "spawned_by_session_id", "invalid_spawned_by",
                     ui_message_text(f"spawned_by session {spawned_by_session_id!r} does not exist", 'backend.sessions.invalid_spawned_by', {"session_id": repr(spawned_by_session_id)}),
                 )
             ])
+        spawn_root_session_id, spawner_mute_children = resolved_spawn
 
     # --- build agent settings from the closed bundle --------------
     # NOTE: this reads every AgentSettings field — including those listed in
@@ -468,6 +477,31 @@ async def _create_session_from_payload(
         set_pending_title(session_id, title, origin=capture_origin())
     set_pending_agent_settings(session_id, agent_settings)
 
+    # --- auto-leader and mute propagation ----------------------------
+    raw_auto_leader = payload.get("auto_leader")
+    auto_leader_preference = (
+        raw_auto_leader if isinstance(raw_auto_leader, bool)
+        else read_synced_settings().get("projectAutoLeader", True) is True
+    )
+    auto_leader = (
+        auto_leader_preference
+        and not is_projectless(project_id)
+        and spawned_by_session_id is None
+        and not hidden
+    )
+    if auto_leader:
+        annotations = {**annotations, "mode": annotations.get("mode") or "leader"}
+        kickoff = await sync_to_async(_build_leader_kickoff_block)(provider, project_id)
+        text = f"{kickoff}\n\n{text}"
+        mute_on_user_turn = raw_mute_on_user_turn is True
+        mute_children = True if raw_mute_children is None else (raw_mute_children is True)
+    elif spawned_by_session_id is not None and spawner_mute_children:
+        mute_on_user_turn = True if raw_mute_on_user_turn is None else (raw_mute_on_user_turn is True)
+        mute_children = True if raw_mute_children is None else (raw_mute_children is True)
+    else:
+        mute_on_user_turn = raw_mute_on_user_turn is True
+        mute_children = raw_mute_children is True
+
     # --- compose the TwiCC system-prompt addendum --------------------
     # Frozen at creation time and persisted on the row by the watcher.
     # See ``Session.system_prompt_addendum``: the cache key on Anthropic /
@@ -519,6 +553,7 @@ async def _create_session_from_payload(
         session_id,
         hidden=hidden,
         mute_on_user_turn=mute_on_user_turn,
+        mute_children=mute_children,
         tree_detached=tree_detached,
         spawned_by_id=spawned_by_session_id,
         spawn_root_id=spawn_root_session_id,
@@ -614,8 +649,77 @@ def _validate_annotations(annotations: object) -> SessionCreationError | None:
     return None
 
 
-def _resolve_or_initialize_spawn_root_session_id(spawned_by_session_id: str) -> str | None:
-    """Return the spawner's root id and initialize it when absent.
+def _build_leader_kickoff_block(provider: Provider, project_id: str) -> str:
+    """Build the visible ``::: twicc-leader`` kickoff block for auto-leader sessions."""
+    other_providers = sorted(p.value for p in get_orchestration_providers() if p != provider)
+    providers_line = (
+        f"Other enabled orchestration providers: {', '.join(other_providers)}."
+        if other_providers
+        else "No other orchestration providers are currently enabled."
+    )
+    return "\n".join([
+        "::: twicc-leader",
+        "Auto-leader mode is active for this session.",
+        "Load the `twicc-orchestration` and `twicc-orchestration-leader` skills and act as leader.",
+        f"{providers_line} Delegate to other providers as deemed necessary for their capabilities; handle simple or direct tasks directly.",
+        "Spawned child sessions are muted automatically by default.",
+        *_workspace_dispatch_scope(project_id),
+        ":::",
+    ])
+
+
+def _workspace_dispatch_scope(project_id: str) -> list[str]:
+    from twicc.core.models import Project
+
+    workspaces = []
+    dispatch_ids = set()
+    for workspace in read_workspaces().get("workspaces", []):
+        members = workspace.get("projectIds", [])
+        if project_id not in members:
+            continue
+        member_ids = list(dict.fromkeys(members))
+        if len(member_ids) < 2:
+            continue
+        workspaces.append((workspace, member_ids))
+        dispatch_ids.update(member_ids)
+
+    if not dispatch_ids:
+        return []
+
+    project_lines = {}
+    projects = Project.objects.filter(id__in=dispatch_ids).values_list(
+        "id", "name", "directory", "default_provider"
+    )
+    for member_id, name, directory, default_provider in projects:
+        if directory:
+            provider_hint = f" (default provider: {default_provider})" if default_provider else ""
+            project_lines[member_id] = f"  - {name or member_id} — {os.path.abspath(directory)}{provider_hint}"
+
+    scope = []
+    for workspace, member_ids in workspaces:
+        available_ids = [member_id for member_id in member_ids if member_id in project_lines]
+        if not any(member_id != project_id for member_id in available_ids):
+            continue
+        scope.append(f"- {workspace.get('name') or 'Workspace'} (`{workspace.get('id') or '?'}`)")
+        scope.extend(project_lines[member_id] for member_id in available_ids[:_DISPATCH_PROJECTS_PER_WORKSPACE])
+        remaining = len(available_ids) - _DISPATCH_PROJECTS_PER_WORKSPACE
+        if remaining > 0:
+            scope.append(f"  - {remaining} more projects")
+
+    if not scope:
+        return []
+    return [
+        "",
+        "**Dispatch scope**",
+        "",
+        *scope,
+        "",
+        "Use `workspace <id>` to refresh the project list or see the full workspace.",
+    ]
+
+
+def _resolve_or_initialize_spawn_root_session_id(spawned_by_session_id: str) -> tuple[str, bool] | None:
+    """Return ``(root_id, spawner_mute_children)`` and initialize ``spawn_root_id`` when absent.
 
     Synchronous by design; async callers must run this through
     ``sync_to_async``. The helper writes the spawner row when it becomes
@@ -627,7 +731,7 @@ def _resolve_or_initialize_spawn_root_session_id(spawned_by_session_id: str) -> 
     spawned_by_session = (
         Session.objects
         .filter(pk=spawned_by_session_id)
-        .values("id", "spawn_root_id")
+        .values("id", "spawn_root_id", "mute_children")
         .first()
     )
     if spawned_by_session is None:
@@ -639,4 +743,4 @@ def _resolve_or_initialize_spawn_root_session_id(spawned_by_session_id: str) -> 
             pk=spawned_by_session["id"],
             spawn_root__isnull=True,
         ).update(spawn_root_id=spawned_by_session["id"])
-    return root_id
+    return root_id, bool(spawned_by_session["mute_children"])
