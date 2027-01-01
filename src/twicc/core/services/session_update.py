@@ -761,6 +761,59 @@ async def apply_session_pinned_change(session, pinned) -> None:
     await run_under_db_write_lock(_save_and_record)
 
 
+# Sessions whose orchestration_disabled_providers changed since the last user turn;
+# cleared on the next message sent to that session so the leader is notified once.
+_PENDING_ORCHESTRATION_PROVIDER_NOTICES: set[str] = set()
+
+
+def consume_orchestration_providers_notice_pending(session_id: str) -> bool:
+    """Return True and clear the pending notice flag if orchestration providers changed."""
+    if session_id in _PENDING_ORCHESTRATION_PROVIDER_NOTICES:
+        _PENDING_ORCHESTRATION_PROVIDER_NOTICES.discard(session_id)
+        return True
+    return False
+
+
+def build_orchestration_providers_update_notice(
+    session_provider: Provider,
+    session_disabled_providers: list[str] | tuple[str, ...],
+) -> str:
+    """Build a compact ``::: twicc-leader`` notice announcing updated orchestration providers."""
+    from twicc.providers.state import get_orchestration_providers
+
+    disabled_set = set(session_disabled_providers or ())
+    other_providers = sorted(
+        p.value for p in get_orchestration_providers()
+        if p != session_provider and p.value not in disabled_set
+    )
+    providers_line = (
+        f"Other enabled orchestration providers: {', '.join(other_providers)}."
+        if other_providers
+        else "No other orchestration providers are currently enabled."
+    )
+    return "\n".join([
+        "::: twicc-leader",
+        "Orchestration providers updated for this session.",
+        f"{providers_line} Do not use disabled providers for anything in this session until re-enabled.",
+        ":::",
+    ])
+
+
+async def apply_session_orchestration_disabled_providers_change(
+    session,
+    disabled_providers: list[str],
+) -> None:
+    """Persist per-session orchestration disabled providers and mark a pending leader notice."""
+    normalized = sorted(set(disabled_providers))
+    previous = sorted(set(session.orchestration_disabled_providers or ()))
+    session.orchestration_disabled_providers = normalized
+    await run_under_db_write_lock(
+        lambda: session.asave(update_fields=["orchestration_disabled_providers"])
+    )
+    if normalized != previous:
+        _PENDING_ORCHESTRATION_PROVIDER_NOTICES.add(session.id)
+
+
 async def apply_session_mute_on_user_turn_change(session, mute_on_user_turn: bool) -> None:
     """Persist the per-session finished-working notification gate."""
     was_muted = session.mute_on_user_turn
@@ -776,6 +829,59 @@ async def apply_session_mute_on_user_turn_change(session, mute_on_user_turn: boo
             )
 
     await run_under_db_write_lock(_save_and_record)
+
+
+# Sessions whose orchestration_disabled_providers changed since the last user turn;
+# cleared on the next message sent to that session so the leader is notified once.
+_PENDING_ORCHESTRATION_PROVIDER_NOTICES: set[str] = set()
+
+
+def consume_orchestration_providers_notice_pending(session_id: str) -> bool:
+    """Return True and clear the pending notice flag if orchestration providers changed."""
+    if session_id in _PENDING_ORCHESTRATION_PROVIDER_NOTICES:
+        _PENDING_ORCHESTRATION_PROVIDER_NOTICES.discard(session_id)
+        return True
+    return False
+
+
+def build_orchestration_providers_update_notice(
+    session_provider: Provider,
+    session_disabled_providers: list[str] | tuple[str, ...],
+) -> str:
+    """Build a compact ``::: twicc-leader`` notice announcing updated orchestration providers."""
+    from twicc.providers.state import get_orchestration_providers
+
+    disabled_set = set(session_disabled_providers or ())
+    other_providers = sorted(
+        p.value for p in get_orchestration_providers()
+        if p != session_provider and p.value not in disabled_set
+    )
+    providers_line = (
+        f"Other enabled orchestration providers: {', '.join(other_providers)}."
+        if other_providers
+        else "No other orchestration providers are currently enabled."
+    )
+    return "\n".join([
+        "::: twicc-leader",
+        "Orchestration providers updated for this session.",
+        f"{providers_line} Do not use disabled providers for anything in this session until re-enabled.",
+        ":::",
+    ])
+
+
+async def apply_session_orchestration_disabled_providers_change(
+    session,
+    disabled_providers: list[str],
+) -> None:
+    """Persist per-session orchestration disabled providers and mark a pending leader notice."""
+    normalized = sorted(set(disabled_providers))
+    previous = sorted(set(session.orchestration_disabled_providers or ()))
+    session.orchestration_disabled_providers = normalized
+    await run_under_db_write_lock(
+        lambda: session.asave(update_fields=["orchestration_disabled_providers"])
+    )
+    if normalized != previous:
+        _PENDING_ORCHESTRATION_PROVIDER_NOTICES.add(session.id)
 
 
 async def apply_session_layout_change(session, layout: dict) -> None:

@@ -379,6 +379,7 @@ async def _create_session_from_payload(
     # spawn_root to itself so the whole tree can be queried by one indexed FK.
     spawn_root_session_id = None
     spawner_mute_children = False
+    spawner_disabled_providers: tuple[str, ...] = ()
     if spawned_by_session_id is not None:
         resolved_spawn = await run_under_db_write_lock(
             lambda: sync_to_async(_resolve_or_initialize_spawn_root_session_id)(
@@ -392,7 +393,19 @@ async def _create_session_from_payload(
                     ui_message_text(f"spawned_by session {spawned_by_session_id!r} does not exist", 'backend.sessions.invalid_spawned_by', {"session_id": repr(spawned_by_session_id)}),
                 )
             ])
-        spawn_root_session_id, spawner_mute_children = resolved_spawn
+        spawn_root_session_id, spawner_mute_children, spawner_disabled_providers = resolved_spawn
+        if provider.value in spawner_disabled_providers:
+            return SessionCreationResult(False, None, None, None, [
+                SessionCreationError(
+                    "provider",
+                    "provider_disabled_for_session",
+                    ui_message_text(
+                        f"Provider {provider.value} is disabled for orchestration in this session.",
+                        "backend.sessions.provider_disabled_for_session",
+                        {"provider": provider.value},
+                    ),
+                )
+            ])
 
     # --- build agent settings from the closed bundle --------------
     # NOTE: this reads every AgentSettings field — including those listed in
@@ -478,6 +491,15 @@ async def _create_session_from_payload(
     set_pending_agent_settings(session_id, agent_settings)
 
     # --- auto-leader and mute propagation ----------------------------
+    raw_disabled_providers = payload.get("orchestration_disabled_providers")
+    valid_provider_values = {p.value for p in Provider}
+    payload_disabled = (
+        [p for p in raw_disabled_providers if isinstance(p, str) and p in valid_provider_values]
+        if isinstance(raw_disabled_providers, list)
+        else []
+    )
+    session_disabled_providers = tuple(sorted(set(spawner_disabled_providers) | set(payload_disabled)))
+
     raw_auto_leader = payload.get("auto_leader")
     auto_leader_preference = (
         raw_auto_leader if isinstance(raw_auto_leader, bool)
@@ -491,7 +513,9 @@ async def _create_session_from_payload(
     )
     if auto_leader:
         annotations = {**annotations, "mode": annotations.get("mode") or "leader"}
-        kickoff = await sync_to_async(_build_leader_kickoff_block)(provider, project_id)
+        kickoff = await sync_to_async(_build_leader_kickoff_block)(
+            provider, project_id, session_disabled_providers=session_disabled_providers,
+        )
         text = f"{kickoff}\n\n{text}"
         mute_on_user_turn = raw_mute_on_user_turn is True
         mute_children = True if raw_mute_children is None else (raw_mute_children is True)
@@ -554,6 +578,7 @@ async def _create_session_from_payload(
         hidden=hidden,
         mute_on_user_turn=mute_on_user_turn,
         mute_children=mute_children,
+        orchestration_disabled_providers=session_disabled_providers,
         tree_detached=tree_detached,
         spawned_by_id=spawned_by_session_id,
         spawn_root_id=spawn_root_session_id,
@@ -649,9 +674,18 @@ def _validate_annotations(annotations: object) -> SessionCreationError | None:
     return None
 
 
-def _build_leader_kickoff_block(provider: Provider, project_id: str) -> str:
+def _build_leader_kickoff_block(
+    provider: Provider,
+    project_id: str,
+    *,
+    session_disabled_providers: tuple[str, ...] | list[str] = (),
+) -> str:
     """Build the visible ``::: twicc-leader`` kickoff block for auto-leader sessions."""
-    other_providers = sorted(p.value for p in get_orchestration_providers() if p != provider)
+    disabled_set = set(session_disabled_providers)
+    other_providers = sorted(
+        p.value for p in get_orchestration_providers()
+        if p != provider and p.value not in disabled_set
+    )
     providers_line = (
         f"Other enabled orchestration providers: {', '.join(other_providers)}."
         if other_providers
@@ -718,8 +752,10 @@ def _workspace_dispatch_scope(project_id: str) -> list[str]:
     ]
 
 
-def _resolve_or_initialize_spawn_root_session_id(spawned_by_session_id: str) -> tuple[str, bool] | None:
-    """Return ``(root_id, spawner_mute_children)`` and initialize ``spawn_root_id`` when absent.
+def _resolve_or_initialize_spawn_root_session_id(
+    spawned_by_session_id: str,
+) -> tuple[str, bool, tuple[str, ...]] | None:
+    """Return ``(root_id, spawner_mute_children, disabled_providers)`` and initialize ``spawn_root_id`` when absent.
 
     Synchronous by design; async callers must run this through
     ``sync_to_async``. The helper writes the spawner row when it becomes
@@ -731,7 +767,7 @@ def _resolve_or_initialize_spawn_root_session_id(spawned_by_session_id: str) -> 
     spawned_by_session = (
         Session.objects
         .filter(pk=spawned_by_session_id)
-        .values("id", "spawn_root_id", "mute_children")
+        .values("id", "spawn_root_id", "mute_children", "orchestration_disabled_providers")
         .first()
     )
     if spawned_by_session is None:
@@ -743,4 +779,16 @@ def _resolve_or_initialize_spawn_root_session_id(spawned_by_session_id: str) -> 
             pk=spawned_by_session["id"],
             spawn_root__isnull=True,
         ).update(spawn_root_id=spawned_by_session["id"])
-    return root_id, bool(spawned_by_session["mute_children"])
+
+    disabled = set(spawned_by_session.get("orchestration_disabled_providers") or ())
+    if root_id != spawned_by_session["id"]:
+        root_disabled = (
+            Session.objects
+            .filter(pk=root_id)
+            .values_list("orchestration_disabled_providers", flat=True)
+            .first()
+        )
+        if root_disabled:
+            disabled.update(root_disabled)
+
+    return root_id, bool(spawned_by_session["mute_children"]), tuple(sorted(disabled))

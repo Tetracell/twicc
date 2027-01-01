@@ -102,6 +102,34 @@ def info_cmd(
     default_provider = read_synced_settings().get("defaultProvider")
     orchestration_providers = get_orchestration_providers()
 
+    session_disabled: set[str] = set()
+    try:
+        from twicc.cli._drop_request.whoami import resolve_current_session
+        from twicc.core.models import Session
+
+        caller = resolve_current_session()
+        if caller and caller.session_id:
+            row = (
+                Session.objects
+                .filter(pk=caller.session_id)
+                .values("orchestration_disabled_providers", "spawn_root_id")
+                .first()
+            )
+            if row is not None:
+                session_disabled.update(row.get("orchestration_disabled_providers") or ())
+                root_id = row.get("spawn_root_id")
+                if root_id and root_id != caller.session_id:
+                    root_disabled = (
+                        Session.objects
+                        .filter(pk=root_id)
+                        .values_list("orchestration_disabled_providers", flat=True)
+                        .first()
+                    )
+                    if root_disabled:
+                        session_disabled.update(root_disabled)
+    except Exception:
+        pass
+
     providers: dict[str, dict] = {}
     for prov, helpers in get_provider_helpers_registry().items():
         providers[prov.value] = {
@@ -109,7 +137,7 @@ def info_cmd(
             "name": helpers.LABEL,
             "disabled": not is_provider_enabled(prov),
             "default": prov.value == default_provider,
-            "orchestration": prov in orchestration_providers,
+            "orchestration": prov in orchestration_providers and prov.value not in session_disabled,
         }
 
     output: dict = {

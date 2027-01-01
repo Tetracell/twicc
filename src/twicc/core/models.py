@@ -538,6 +538,9 @@ class Session(models.Model):
     # Automatically mute sessions spawned by this session (propagated to
     # descendants unless explicitly overridden with mute_on_user_turn=False).
     mute_children = models.BooleanField(default=False)
+    # Providers excluded from orchestration in this session (and its spawned
+    # descendants). Stored as a JSON list of ``Provider`` string values.
+    orchestration_disabled_providers = models.JSONField(default=list, blank=True)
     # Detach the session from its spawner for the sidebar and archive cascade.
     tree_detached = models.BooleanField(default=False)
     # A manual sidebar parent takes precedence over the normal spawn placement.

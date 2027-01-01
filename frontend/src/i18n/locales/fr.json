@@ -5092,5 +5092,10 @@
     "android.shareDialog.errors.attachFailed": "Le partage n’a pas pu être joint. Rien n’a été ajouté. Réessayez.",
     "android.shareDialog.errors.noProvider": "Aucun fournisseur actif n'est disponible. Activez un fournisseur pour continuer.",
     "android.shareDialog.errors.previousShareFailed": "Le partage précédent n’a pas pu être ajouté. Partagez-le à nouveau.",
-    "android.speech.errors.cookieSupport": "La lecture native nécessite un WebView avec la prise en charge de GET_COOKIE_INFO. Mettez à jour Android System WebView."
+    "android.speech.errors.cookieSupport": "La lecture native nécessite un WebView avec la prise en charge de GET_COOKIE_INFO. Mettez à jour Android System WebView.",
+    "session.orchestrationProviders.label": "Fournisseurs",
+    "session.orchestrationProviders.tooltip": "Fournisseurs d’orchestration autorisés pour cette session",
+    "session.orchestrationProviders.filteredTooltip": "Fournisseurs d’orchestration ({count} désactivé(s) pour cette session)",
+    "backend.sessions.provider_disabled_for_session": "Le fournisseur {provider} est désactivé pour l’orchestration dans cette session.",
+    "backend.sessions.invalid_orchestration_disabled_providers": "orchestration_disabled_providers doit être une liste de noms de fournisseurs valides"
 }

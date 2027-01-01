@@ -355,3 +355,115 @@ def test_cli_create_session_passes_none_or_explicit_mute_on_user_turn(
     assert result.exit_code == 0, result.output
     assert len(submitted) == 1
     assert submitted[0]["mute_on_user_turn"] is expected_payload_mute
+
+
+@pytest.mark.django_db(transaction=True)
+def test_orchestration_disabled_providers_kickoff_and_update_notice(monkeypatch):
+    from twicc.core.services.session_creation import _build_leader_kickoff_block
+    from twicc.core.services.session_update import (
+        apply_session_orchestration_disabled_providers_change,
+        build_orchestration_providers_update_notice,
+        consume_orchestration_providers_notice_pending,
+    )
+
+    monkeypatch.setattr(
+        "twicc.core.services.session_creation.get_orchestration_providers",
+        lambda: {Provider.CLAUDE_CODE, Provider.CODEX, Provider.ANTIGRAVITY},
+    )
+    monkeypatch.setattr(
+        "twicc.providers.state.get_orchestration_providers",
+        lambda: {Provider.CLAUDE_CODE, Provider.CODEX, Provider.ANTIGRAVITY},
+    )
+    monkeypatch.setattr(
+        "twicc.core.services.session_creation.read_workspaces",
+        lambda: {"workspaces": []},
+    )
+
+    kickoff = _build_leader_kickoff_block(
+        Provider.ANTIGRAVITY, "proj-1", session_disabled_providers=["claude_code"],
+    )
+    assert "Other enabled orchestration providers: codex." in kickoff
+    assert "claude_code" not in kickoff
+
+    project = Project.objects.create(id="proj-orch-1", name="Orch", directory="/tmp/orch-1")
+    session = Session.objects.create(
+        id="sess-orch-1",
+        project=project,
+        provider=Provider.ANTIGRAVITY,
+        type=SessionType.SESSION,
+        file_path="/tmp/sess-orch-1.jsonl",
+    )
+
+    async def _apply():
+        db_writer.start_db_writer()
+        try:
+            await apply_session_orchestration_disabled_providers_change(
+                session, ["claude_code", "claude_code"],
+            )
+        finally:
+            await db_writer.stop_db_writer()
+
+    asyncio.run(_apply())
+    session.refresh_from_db()
+    assert session.orchestration_disabled_providers == ["claude_code"]
+    assert consume_orchestration_providers_notice_pending(session.id) is True
+    assert consume_orchestration_providers_notice_pending(session.id) is False
+
+    notice = build_orchestration_providers_update_notice(
+        Provider.ANTIGRAVITY, session.orchestration_disabled_providers,
+    )
+    assert "Other enabled orchestration providers: codex." in notice
+    assert "claude_code" not in notice
+
+
+@pytest.mark.django_db(transaction=True)
+def test_spawn_blocks_session_disabled_provider_and_propagates_to_tree(tmp_path):
+    project_dir = tmp_path / "proj"
+    project_dir.mkdir()
+    project = Project.objects.create(id="proj-orch-2", name="Orch 2", directory=str(project_dir))
+    root = Session.objects.create(
+        id="sess-root",
+        project=project,
+        provider=Provider.ANTIGRAVITY,
+        type=SessionType.SESSION,
+        file_path=str(tmp_path / "sess-root.jsonl"),
+        orchestration_disabled_providers=["claude_code"],
+    )
+    manager = Session.objects.create(
+        id="sess-mgr",
+        project=project,
+        provider=Provider.CODEX,
+        type=SessionType.SESSION,
+        file_path=str(tmp_path / "sess-mgr.jsonl"),
+        spawned_by=root,
+        spawn_root=root,
+    )
+
+    blocked, _ = _create_session({
+        "session_id": "child-claude",
+        "project_id": project.id,
+        "provider": Provider.CLAUDE_CODE.value,
+        "text": "Run task",
+        "spawned_by_session_id": manager.id,
+        "layout": {},
+    })
+    assert blocked.success is False
+    assert blocked.errors[0].code == "provider_disabled_for_session"
+
+    try:
+        allowed, mock_mgr = _create_session({
+            "session_id": "child-codex",
+            "project_id": project.id,
+            "provider": Provider.CODEX.value,
+            "text": "Run task",
+            "spawned_by_session_id": manager.id,
+            "layout": {},
+        })
+        assert allowed.success is True
+        assert mock_mgr.create_session.call_count == 1
+        pending = get_pending_session_attributes("child-codex")
+        assert pending is not None
+        assert pending.orchestration_disabled_providers == ("claude_code",)
+    finally:
+        pop_pending_agent_settings("child-codex")
+        pop_pending_session_attributes("child-codex")

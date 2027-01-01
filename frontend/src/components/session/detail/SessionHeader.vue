@@ -567,6 +567,39 @@ function handlePinSelect(event) {
     store.setSessionPinMode(session.value.project_id, props.sessionId, mode)
 }
 
+const sessionOrchestrationProviders = computed(() => settingsStore.orchestrationProviders || [])
+
+const sessionOrchestrationDisabledSet = computed(() => (
+    new Set(session.value?.orchestration_disabled_providers || [])
+))
+
+const orchestrationDisabledCount = computed(() => (
+    sessionOrchestrationProviders.value.filter(p => sessionOrchestrationDisabledSet.value.has(p)).length
+))
+
+const orchestrationProvidersTooltip = computed(() => (
+    orchestrationDisabledCount.value > 0
+        ? t('session.orchestrationProviders.filteredTooltip', { count: orchestrationDisabledCount.value })
+        : t('session.orchestrationProviders.tooltip')
+))
+
+function isOrchestrationProviderEnabled(provider) {
+    return !sessionOrchestrationDisabledSet.value.has(provider)
+}
+
+function handleOrchestrationProviderSelect(event) {
+    if (!session.value || session.value.draft) return
+    const provider = event.detail.item.value
+    if (!provider) return
+    const next = new Set(session.value.orchestration_disabled_providers || [])
+    if (next.has(provider)) {
+        next.delete(provider)
+    } else {
+        next.add(provider)
+    }
+    store.setSessionOrchestrationDisabledProviders(session.value.project_id, props.sessionId, [...next])
+}
+
 // Expose methods and refs for parent components
 defineExpose({
     openRenameDialog,
@@ -906,6 +939,42 @@ defineExpose({
                     v-if="!session.draft"
                     :for="`session-header-${sessionId}-mute-button`"
                 >{{ muteTooltip }}</AppTooltip>
+
+                <!-- Per-session orchestration provider selection (not for drafts) -->
+                <wa-dropdown
+                    v-if="!session.draft && sessionOrchestrationProviders.length > 0"
+                    class="orchestration-providers-dropdown"
+                    placement="bottom-start"
+                    @wa-select="handleOrchestrationProviderSelect"
+                >
+                    <wa-button
+                        :id="`session-header-${sessionId}-orchestration-providers-button`"
+                        slot="trigger"
+                        :variant="orchestrationDisabledCount > 0 ? 'warning' : 'neutral'"
+                        appearance="plain"
+                        size="small"
+                        :class="['orchestration-providers-button', 'reduced-height', {
+                            'orchestration-providers-button--filtered': orchestrationDisabledCount > 0,
+                        }]"
+                    >
+                        <wa-icon auto-width name="diagram-project" :label="$t('session.orchestrationProviders.label')"></wa-icon>
+                        <span class="action-label">{{ $t('session.orchestrationProviders.label') }}</span>
+                    </wa-button>
+                    <wa-dropdown-item
+                        v-for="prov in sessionOrchestrationProviders"
+                        :key="prov"
+                        type="checkbox"
+                        :checked="isOrchestrationProviderEnabled(prov)"
+                        :value="prov"
+                    >
+                        <ProviderIcon slot="icon" :provider="prov" />
+                        {{ getProviderLabel(prov) }}
+                    </wa-dropdown-item>
+                </wa-dropdown>
+                <AppTooltip
+                    v-if="!session.draft && sessionOrchestrationProviders.length > 0"
+                    :for="`session-header-${sessionId}-orchestration-providers-button`"
+                >{{ orchestrationProvidersTooltip }}</AppTooltip>
 
                 <!-- Archive button (not for drafts or already archived) -->
                 <wa-button
@@ -1685,7 +1754,8 @@ wa-divider {
 }
 
 /* The pin button lives inside a wa-dropdown; the dropdown itself is the flex child. */
-.pin-dropdown {
+.pin-dropdown,
+.orchestration-providers-dropdown {
     flex-shrink: 0;
 }
 

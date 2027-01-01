@@ -5092,5 +5092,10 @@
     "android.shareDialog.errors.attachFailed": "The share could not be attached. Nothing was added. Try again.",
     "android.shareDialog.errors.noProvider": "No active provider is available. Activate a provider to continue.",
     "android.shareDialog.errors.previousShareFailed": "The previous share could not be added. Share it again.",
-    "android.speech.errors.cookieSupport": "Native speech requires a WebView with GET_COOKIE_INFO support. Update Android System WebView."
+    "android.speech.errors.cookieSupport": "Native speech requires a WebView with GET_COOKIE_INFO support. Update Android System WebView.",
+    "session.orchestrationProviders.label": "Providers",
+    "session.orchestrationProviders.tooltip": "Allowed orchestration providers for this session",
+    "session.orchestrationProviders.filteredTooltip": "Orchestration providers ({count} disabled for this session)",
+    "backend.sessions.provider_disabled_for_session": "Provider {provider} is disabled for orchestration in this session.",
+    "backend.sessions.invalid_orchestration_disabled_providers": "orchestration_disabled_providers must be a list of valid provider names"
 }

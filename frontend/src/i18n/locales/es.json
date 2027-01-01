@@ -5092,5 +5092,10 @@
     "android.shareDialog.errors.attachFailed": "No se pudo adjuntar el contenido compartido. No se añadió nada. Inténtalo de nuevo.",
     "android.shareDialog.errors.noProvider": "No hay ningún proveedor activo disponible. Activa un proveedor para continuar.",
     "android.shareDialog.errors.previousShareFailed": "No se pudo añadir el contenido compartido anterior. Vuelve a compartirlo.",
-    "android.speech.errors.cookieSupport": "La lectura nativa requiere un WebView compatible con GET_COOKIE_INFO. Actualiza Android System WebView."
+    "android.speech.errors.cookieSupport": "La lectura nativa requiere un WebView compatible con GET_COOKIE_INFO. Actualiza Android System WebView.",
+    "session.orchestrationProviders.label": "Proveedores",
+    "session.orchestrationProviders.tooltip": "Proveedores de orquestación permitidos para esta sesión",
+    "session.orchestrationProviders.filteredTooltip": "Proveedores de orquestación ({count} deshabilitados para esta sesión)",
+    "backend.sessions.provider_disabled_for_session": "El proveedor {provider} está deshabilitado para la orquestación en esta sesión.",
+    "backend.sessions.invalid_orchestration_disabled_providers": "orchestration_disabled_providers debe ser una lista de nombres de proveedores válidos"
 }

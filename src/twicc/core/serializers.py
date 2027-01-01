@@ -154,7 +154,7 @@ SESSION_LISTING_FIELDS = (
     "user_message_count", "model", "git_branch",
     # State a caller may have filtered on, and needs to read back
     "archived", "hidden", "pinned", "stale", "unavailable_reason",
-    "mute_on_user_turn", "mute_children", "tree_detached",
+    "mute_on_user_turn", "mute_children", "orchestration_disabled_providers", "tree_detached",
     # A pending auto-resume after a provider error (null when none): a caller
     # that waits on a failed session needs to know TwiCC will resume it.
     "auto_resume",
@@ -270,6 +270,7 @@ def serialize_session(session, *, artifacts_root=None):
         "pinned": session.pinned,  # Whether the session is pinned
         "mute_on_user_turn": session.mute_on_user_turn,
         "mute_children": session.mute_children,
+        "orchestration_disabled_providers": list(session.orchestration_disabled_providers or ()),
         "tree_detached": session.tree_detached,
         "sidebar_parent_id": session.sidebar_parent_id,
         "sidebar_tree_root": session.sidebar_tree_root,

@@ -5092,5 +5092,10 @@
     "android.shareDialog.errors.attachFailed": "Die geteilten Inhalte konnten nicht angehängt werden. Es wurde nichts hinzugefügt. Versuche es erneut.",
     "android.shareDialog.errors.noProvider": "Kein aktiver Anbieter verfügbar. Aktiviere einen Anbieter, um fortzufahren.",
     "android.shareDialog.errors.previousShareFailed": "Die zuvor geteilten Inhalte konnten nicht hinzugefügt werden. Teile sie erneut.",
-    "android.speech.errors.cookieSupport": "Native Sprachausgabe benötigt eine WebView mit GET_COOKIE_INFO-Unterstützung. Aktualisiere Android System WebView."
+    "android.speech.errors.cookieSupport": "Native Sprachausgabe benötigt eine WebView mit GET_COOKIE_INFO-Unterstützung. Aktualisiere Android System WebView.",
+    "session.orchestrationProviders.label": "Anbieter",
+    "session.orchestrationProviders.tooltip": "Erlaubte Orchestrierungsanbieter für diese Sitzung",
+    "session.orchestrationProviders.filteredTooltip": "Orchestrierungsanbieter ({count} für diese Sitzung deaktiviert)",
+    "backend.sessions.provider_disabled_for_session": "Anbieter {provider} ist für die Orchestrierung in dieser Sitzung deaktiviert.",
+    "backend.sessions.invalid_orchestration_disabled_providers": "orchestration_disabled_providers muss eine Liste gültiger Anbieternamen sein"
 }

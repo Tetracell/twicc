@@ -65,6 +65,8 @@ class PendingSessionAttributes(NamedTuple):
     projectless_folder: str | None = None
     # Automatically mute sessions spawned by this session.
     mute_children: bool = False
+    # Providers excluded from orchestration in this session/subtree.
+    orchestration_disabled_providers: tuple[str, ...] = ()
 
 
 # session_id -> PendingSessionAttributes
@@ -85,6 +87,7 @@ def set_pending_session_attributes(
     tree_detached: bool = False,
     projectless_folder: str | None = None,
     mute_children: bool = False,
+    orchestration_disabled_providers: tuple[str, ...] = (),
 ) -> None:
     """Store pending structural attributes to be applied at row creation."""
     _pending[session_id] = PendingSessionAttributes(
@@ -99,6 +102,7 @@ def set_pending_session_attributes(
         tree_detached=tree_detached,
         projectless_folder=projectless_folder,
         mute_children=mute_children,
+        orchestration_disabled_providers=tuple(orchestration_disabled_providers or ()),
     )
     logger.debug(
         "Set pending session attributes for %s: hidden=%s mute_on_user_turn=%s mute_children=%s "

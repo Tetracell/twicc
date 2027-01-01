@@ -1670,6 +1670,25 @@ async def session_detail(request, project_id, session_id, parent_session_id=None
             await apply_session_mute_on_user_turn_change(session, mute_on_user_turn)
             needs_broadcast = True
 
+        if "orchestration_disabled_providers" in data:
+            raw_disabled = data["orchestration_disabled_providers"]
+            valid_providers = {p.value for p in Provider}
+            if not isinstance(raw_disabled, list) or any(
+                not isinstance(p, str) or p not in valid_providers for p in raw_disabled
+            ):
+                return JsonResponse(
+                    ui_error(
+                        "orchestration_disabled_providers must be a list of valid provider names",
+                        "backend.sessions.invalid_orchestration_disabled_providers",
+                    ),
+                    status=400,
+                )
+            from twicc.core.services.session_update import (
+                apply_session_orchestration_disabled_providers_change,
+            )
+            await apply_session_orchestration_disabled_providers_change(session, raw_disabled)
+            needs_broadcast = True
+
         # Handle layout update: the per-session dockable-layout intention
         # (an object; {} = single pane). Persisted from the frontend via a
         # debounced PATCH as the user docks / resizes / loads layouts. Shares

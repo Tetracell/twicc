@@ -5092,5 +5092,10 @@
     "android.shareDialog.errors.attachFailed": "공유를 첨부할 수 없습니다. 추가된 항목이 없습니다. 다시 시도하십시오.",
     "android.shareDialog.errors.noProvider": "활성 공급자가 없습니다. 계속하려면 공급자를 활성화하십시오.",
     "android.shareDialog.errors.previousShareFailed": "이전 공유를 추가할 수 없습니다. 다시 공유하십시오.",
-    "android.speech.errors.cookieSupport": "네이티브 음성에는 GET_COOKIE_INFO를 지원하는 WebView가 필요합니다. Android System WebView를 업데이트하십시오."
+    "android.speech.errors.cookieSupport": "네이티브 음성에는 GET_COOKIE_INFO를 지원하는 WebView가 필요합니다. Android System WebView를 업데이트하십시오.",
+    "session.orchestrationProviders.label": "제공자",
+    "session.orchestrationProviders.tooltip": "이 세션에서 허용된 오케스트레이션 제공자",
+    "session.orchestrationProviders.filteredTooltip": "오케스트레이션 제공자 (이 세션에서 {count}개 비활성화됨)",
+    "backend.sessions.provider_disabled_for_session": "이 세션에서 오케스트레이션용 {provider} 제공자가 비활성화되었습니다.",
+    "backend.sessions.invalid_orchestration_disabled_providers": "orchestration_disabled_providers는 유효한 제공자 이름 목록이어야 합니다"
 }

@@ -1018,6 +1018,8 @@ class BaseSessionsWatcher:
             kwargs["hidden"] = pending.hidden
             kwargs["mute_on_user_turn"] = pending.mute_on_user_turn
             kwargs["mute_children"] = pending.mute_children
+            if pending.orchestration_disabled_providers:
+                kwargs["orchestration_disabled_providers"] = list(pending.orchestration_disabled_providers)
             kwargs["tree_detached"] = pending.tree_detached
             if pending.spawned_by_id is not None:
                 kwargs["spawned_by_id"] = pending.spawned_by_id

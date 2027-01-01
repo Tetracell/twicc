@@ -1545,6 +1545,23 @@ class WSConsumer(KeptConnectionConsumerMixin, AsyncJsonWebsocketConsumer):
                     )
 
                 # Session exists: send message to it
+                from twicc.core.services.session_update import (
+                    build_orchestration_providers_update_notice,
+                    consume_orchestration_providers_notice_pending,
+                )
+                if consume_orchestration_providers_notice_pending(session_id):
+                    from twicc.core.models import Session as SessionModel
+                    disabled_list = await sync_to_async(
+                        lambda: (
+                            SessionModel.objects
+                            .filter(pk=session_id)
+                            .values_list("orchestration_disabled_providers", flat=True)
+                            .first()
+                        ) or []
+                    )()
+                    notice = build_orchestration_providers_update_notice(provider, disabled_list)
+                    text = f"{notice}\n\n{text}" if text else notice
+
                 session_move_gate.before_provider_admission(session_id)
                 delivered = await manager.send_to_session(
                     session_id, project_id, cwd, text,
@@ -1582,6 +1599,8 @@ class WSConsumer(KeptConnectionConsumerMixin, AsyncJsonWebsocketConsumer):
                 }
                 if isinstance(content.get("auto_leader"), bool):
                     payload["auto_leader"] = content["auto_leader"]
+                if isinstance(content.get("orchestration_disabled_providers"), list):
+                    payload["orchestration_disabled_providers"] = content["orchestration_disabled_providers"]
 
                 result = await create_session_from_payload(
                     payload, admission=admission, validated_attachment_refs=attachment_refs,

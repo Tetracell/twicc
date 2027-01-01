@@ -7777,6 +7777,42 @@ export const useDataStore = defineStore('data', {
             }
         },
 
+        async setSessionOrchestrationDisabledProviders(projectId, sessionId, disabledProviders) {
+            const normalized = [...new Set(disabledProviders)].sort()
+            const session = this.sessions[sessionId]
+            const oldDisabled = session?.orchestration_disabled_providers
+
+            if (session) {
+                session.orchestration_disabled_providers = normalized
+            }
+
+            try {
+                const requestStartedAt = performance.now()
+                const response = await apiFetch(
+                    `/api/projects/${projectId}/sessions/${sessionId}/`,
+                    {
+                        method: 'PATCH',
+                        headers: { 'Content-Type': 'application/json' },
+                        body: JSON.stringify({ orchestration_disabled_providers: normalized })
+                    }
+                )
+
+                if (!response.ok) {
+                    const data = await response.json()
+                    throw remoteUiError(data, data.error || i18n.global.t('session.data.errors.updateSession'))
+                }
+
+                const updatedSession = await response.json()
+                this.updateSessionFromServer({ id: sessionId, ...updatedSession }, { requestStartedAt })
+            } catch (error) {
+                if (session && oldDisabled !== undefined) {
+                    session.orchestration_disabled_providers = oldDisabled
+                }
+                console.error('Failed to update orchestration providers:', error)
+                toast.error(error.uiMessage || error.message || i18n.global.t('session.data.errors.updateSession'))
+            }
+        },
+
         /**
          * Detach a session from its parent in the sidebar tree, or reattach it.
          * @param {string} projectId - The project ID
